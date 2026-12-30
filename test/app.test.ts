@@ -61,3 +61,17 @@ describe('requests', () => {
     expect(interpret).toHaveBeenCalledTimes(2)
   })
 })
+
+test('logs why a summary was rejected, without the guest name', async () => {
+  const lines: string[] = []
+  const reply = { entries: [{ id: 'evt_0001', effect: 'info' as const }], action: null, unclear: [], urgentBecause: [] }
+  const app = await buildApp(async () => ({ threads: [{ ...reply, summary: 'Paid SGD 999 by Marcus.' }], notOperational: [] }), {
+    stream: { write: (line: string) => void lines.push(line) },
+  })
+  await app.inject({ method: 'POST', url: '/handover', payload: { ...empty, events: [events[0]] } })
+
+  const rejected = lines.map((line) => JSON.parse(line)).find((line) => line.event === 'grounding_failed')
+  expect(rejected).toMatchObject({ hotelId: 'lumen-sg', morningDate: '2026-05-30', stage: 'verify', sourceIds: ['evt_0001'] })
+  expect(rejected.reason).toContain('999')
+  expect(lines.join()).not.toMatch(/Marcus|Tan Wei Ming/)
+})

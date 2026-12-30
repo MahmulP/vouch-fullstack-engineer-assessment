@@ -24,7 +24,8 @@ export function createHandover(interpret: Interpret) {
       const labels = await interpret({ morningDate, entries, problems: result?.problems ?? [] }, log)
       result = verify(labels, entries)
       for (const { ids, reason } of result.problems) {
-        log.warn({ stage: 'verify', event: 'grounding_failed', attempt, sourceIds: ids, reason })
+        // Capitalised words may be guest names, which must stay out of the logs.
+        log.warn({ stage: 'verify', event: 'grounding_failed', attempt, sourceIds: ids, reason: reason.replace(/\p{Lu}\p{Ll}+/gu, '[name]') })
       }
       if (!result.problems.length) break
     }
@@ -53,6 +54,8 @@ export function createHandover(interpret: Interpret) {
       throw new GenerationError('The handover could not be generated.', { cause })
     })
     if (problems.length) warnings.push('Some items show the original log text, because their summary could not be verified.')
+
+    log.info({ stage: 'verify', event: 'labels_accepted', threads: threads.map(({ entries, urgentBecause }) => ({ entries, urgentBecause })) })
 
     const items = decide(threads, entries, morningDate)
     for (const { refs, state, priority } of items) {
