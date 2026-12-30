@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import OpenAI from 'openai'
+import { z } from 'zod'
 import { interpretation } from './domain/schema.ts'
 import type { Interpret } from './handover.ts'
 
@@ -36,35 +36,49 @@ Grounding rules:
 - Never turn "tomorrow" or "tonight" into a date. Say when it was logged. If a departure day is ambiguous, say so in unclear.
 - If a guest should already have left, say the outcome is not recorded.
 
-Every entry must appear in a thread. The only exception is prose with no operational content, such as greetings, titles and sign-offs: list those IDs in notOperational.`
+Every entry must appear in a thread. The only exception is prose with no operational content, such as greetings, titles and sign-offs: list those IDs in notOperational.
+
+Reply with one JSON object that matches this JSON Schema, and nothing else:
+${JSON.stringify(z.toJSONSchema(interpretation))}`
 
 const PROMPT_VERSION = createHash('sha256').update(PROMPT).digest('hex').slice(0, 8)
 
-export function claudeInterpreter(model: string): Interpret {
-  const client = new Anthropic({ timeout: 120_000, maxRetries: 1 })
+// Reads OPENAI_API_KEY and OPENAI_BASE_URL, so any compatible provider works.
+export function llmInterpreter(model: string): Interpret {
+  const client = new OpenAI({ timeout: 120_000, maxRetries: 1 })
 
   return async ({ morningDate, entries, problems }, log) => {
     const startedAt = Date.now()
-    const response = await client.messages.parse({
+    const { choices, usage } = await client.chat.completions.create({
       model,
-      max_tokens: 16_000,
-      system: PROMPT,
-      messages: [{ role: 'user', content: JSON.stringify({ morningDate, entries, rejectedLastTime: problems }) }],
-      output_config: { effort: 'medium', format: zodOutputFormat(interpretation) },
+      messages: [
+        { role: 'system', content: PROMPT },
+        { role: 'user', content: JSON.stringify({ morningDate, entries, rejectedLastTime: problems }) },
+      ],
+      response_format: { type: 'json_object' },
     })
+    const reply = choices[0]
     log.info({
       stage: 'interpret',
       event: 'model_replied',
       model,
       promptVersion: PROMPT_VERSION,
-      stopReason: response.stop_reason,
-      inputTokens: response.usage.input_tokens,
-      outputTokens: response.usage.output_tokens,
+      finishReason: reply?.finish_reason,
+      inputTokens: usage?.prompt_tokens,
+      outputTokens: usage?.completion_tokens,
       durationMs: Date.now() - startedAt,
     })
-    if (response.stop_reason !== 'end_turn' || !response.parsed_output) {
-      throw new Error(`Unusable model reply: ${response.stop_reason}`)
-    }
-    return response.parsed_output
+    if (reply?.finish_reason !== 'stop') throw new Error(`Unusable model reply: ${reply?.finish_reason}`)
+
+    // Not every provider enforces JSON mode, and the parse error would put log text in our logs.
+    const json = z.string().transform((text, ctx) => {
+      try {
+        return JSON.parse(text)
+      } catch {
+        ctx.addIssue('Reply is not valid JSON')
+        return z.NEVER
+      }
+    })
+    return json.pipe(interpretation).parse(reply.message.content)
   }
 }

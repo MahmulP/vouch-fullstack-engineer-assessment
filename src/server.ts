@@ -1,5 +1,8 @@
 import { buildApp } from './app.ts'
-import { claudeInterpreter } from './claude.ts'
+import { llmInterpreter } from './llm.ts'
 
-const app = await buildApp(claudeInterpreter(process.env.CLAUDE_MODEL ?? 'claude-opus-5-6'))
-await app.listen({ host: '0.0.0.0', port: Number(process.env.PORT ?? 3000) })
+const { OPENAI_MODEL, PORT = '3000' } = process.env
+if (!OPENAI_MODEL) throw new Error('Set OPENAI_MODEL.')
+
+const app = await buildApp(llmInterpreter(OPENAI_MODEL))
+await app.listen({ host: '0.0.0.0', port: Number(PORT) })

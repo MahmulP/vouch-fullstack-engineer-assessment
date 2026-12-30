@@ -5,8 +5,19 @@ import type { Entry, Thread } from '../src/domain/schema.ts'
 import { verify } from '../src/domain/verify.ts'
 
 const hotel = { id: 'h', name: 'H', timezone: '+08:00' }
-const event = (id: string, timestamp: string, status = 'unresolved') => ({ id, timestamp, type: 'note', description: `about ${id}`, status })
-const entry = (id: string, shiftEnds: string | null, text = 'text', extra = {}): Entry => ({ id, shiftEnds, text, event: { loggedAt: '', type: 'note', ...extra } })
+const event = (id: string, timestamp: string, status = 'unresolved') => ({
+  id,
+  timestamp,
+  type: 'note',
+  description: `about ${id}`,
+  status,
+})
+const entry = (id: string, shiftEnds: string | null, text = 'text', extra = {}): Entry => ({
+  id,
+  shiftEnds,
+  text,
+  event: { loggedAt: '', type: 'note', ...extra },
+})
 const thread = (entries: [string, Thread['entries'][number]['effect']][], extra = {}): Thread => ({
   entries: entries.map(([id, effect]) => ({ id, effect })),
   summary: 'Summary',
@@ -42,7 +53,12 @@ describe('normalize', () => {
     ['Night of Wed 27 May', '2026-05-28'],
     ['## Thursday night', null],
   ])('dates prose under "%s"', (heading, night) => {
-    const { entries } = normalize({ hotel, events: [], proseText: `${heading}\nTap drips.\n- Lift stuck.`, morningDate: '2026-05-29' })
+    const { entries } = normalize({
+      hotel,
+      events: [],
+      proseText: `${heading}\nTap drips.\n- Lift stuck.`,
+      morningDate: '2026-05-29',
+    })
     expect(entries.filter((e) => !e.text.startsWith('#')).map((e) => [e.text, e.shiftEnds])).toEqual([
       ['Tap drips.', night],
       ['Lift stuck.', night],
@@ -50,7 +66,12 @@ describe('normalize', () => {
   })
 
   test('picks the closest year across new year', () => {
-    const { entries } = normalize({ hotel, events: [], proseText: '## Night of 31 Dec\n\nQuiet.', morningDate: '2027-01-01' })
+    const { entries } = normalize({
+      hotel,
+      events: [],
+      proseText: '## Night of 31 Dec\n\nQuiet.',
+      morningDate: '2027-01-01',
+    })
     expect(entries[0]!.shiftEnds).toBe('2027-01-01')
   })
 
@@ -72,17 +93,57 @@ describe('decide', () => {
 
   test.each<[string, Parameters<typeof thread>[0], string, string]>([
     ['opened earlier', [['mon', 'opens']], 'still_open', 'pending'],
-    ['fixed tonight', [['mon', 'opens'], ['fri', 'resolves']], 'newly_resolved', 'fyi'],
-    ['fixed earlier', [['mon', 'opens'], ['tue', 'resolves']], 'resolved_earlier', 'fyi'],
-    ['fixed, then disputed', [['mon', 'opens'], ['tue', 'resolves'], ['fri', 'reopens']], 'still_open', 'pending'],
+    [
+      'fixed tonight',
+      [
+        ['mon', 'opens'],
+        ['fri', 'resolves'],
+      ],
+      'newly_resolved',
+      'fyi',
+    ],
+    [
+      'fixed earlier',
+      [
+        ['mon', 'opens'],
+        ['tue', 'resolves'],
+      ],
+      'resolved_earlier',
+      'fyi',
+    ],
+    [
+      'fixed, then disputed',
+      [
+        ['mon', 'opens'],
+        ['tue', 'resolves'],
+        ['fri', 'reopens'],
+      ],
+      'still_open',
+      'pending',
+    ],
     ['opened tonight', [['fri', 'opens']], 'new_tonight', 'pending'],
-    ['unresolved entry mislabelled as closed', [['mon', 'opens'], ['fri-unresolved', 'resolves']], 'still_open', 'pending'],
+    [
+      'unresolved entry mislabelled as closed',
+      [
+        ['mon', 'opens'],
+        ['fri-unresolved', 'resolves'],
+      ],
+      'still_open',
+      'pending',
+    ],
   ])('%s', (_name, history, state, priority) => {
     expect(decide([thread(history)], entries, '2026-05-29')[0]).toMatchObject({ state, priority })
   })
 
   test('puts safety above money', () => {
-    const items = decide([thread([['mon', 'opens']], { urgentBecause: ['money'] }), thread([['tue', 'opens']], { urgentBecause: ['money', 'safety'] })], entries, '2026-05-29')
+    const items = decide(
+      [
+        thread([['mon', 'opens']], { urgentBecause: ['money'] }),
+        thread([['tue', 'opens']], { urgentBecause: ['money', 'safety'] }),
+      ],
+      entries,
+      '2026-05-29',
+    )
     expect(items.map((item) => item.refs[0])).toEqual(['tue', 'mon'])
   })
 
@@ -98,18 +159,31 @@ describe('verify', () => {
     entry('a', '2026-05-29', 'Leak near room 215. One bucket used, SGD 1,000 quoted.', { guest: 'Ana Lim' }),
     entry('b', '2026-05-29', 'Late check-in', { guest: 'Bo Tan' }),
   ]
-  const check = (summary: string) => verify({ threads: [thread([['a', 'opens']], { summary }), thread([['b', 'info']])], notOperational: [] }, entries).problems
+  const check = (summary: string) =>
+    verify({ threads: [thread([['a', 'opens']], { summary }), thread([['b', 'info']])], notOperational: [] }, entries)
+      .problems
 
   test.each(['Leak near room 215.', '1 bucket used for Ana Lim.', 'Quote is SGD 1000.'])('accepts "%s"', (summary) => {
     expect(check(summary)).toEqual([])
   })
 
-  test.each(['Leak near room 216.', 'Bo Tan reported a leak.', 'The leak was fixed by Marcus.', 'It leaked on Sunday, 31 May.'])('rejects "%s"', (summary) => {
+  test.each([
+    'Leak near room 216.',
+    'Bo Tan reported a leak.',
+    'The leak was fixed by Marcus.',
+    'It leaked on Sunday, 31 May.',
+  ])('rejects "%s"', (summary) => {
     expect(check(summary)).toHaveLength(1)
   })
 
   test('shows the original text when a claim is not grounded', () => {
-    const { threads } = verify({ threads: [thread([['a', 'opens']], { summary: 'SGD 999 approved' }), thread([['b', 'info']])], notOperational: [] }, entries)
+    const { threads } = verify(
+      {
+        threads: [thread([['a', 'opens']], { summary: 'SGD 999 approved' }), thread([['b', 'info']])],
+        notOperational: [],
+      },
+      entries,
+    )
     expect(threads[0]).toMatchObject({ summary: entries[0]!.text, action: null })
   })
 

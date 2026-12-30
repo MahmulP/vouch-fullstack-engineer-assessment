@@ -32,7 +32,11 @@ function sourceList(ids, sources) {
     'sources',
     ...ids.map((id) => {
       const { text, shiftEnds, loggedAt } = sources[id]
-      const when = loggedAt ? `logged ${loggedAt}` : shiftEnds ? `night log, shift ending ${shiftEnds}` : 'night log, no date'
+      const when = loggedAt
+        ? `logged ${loggedAt}`
+        : shiftEnds
+          ? `night log, shift ending ${shiftEnds}`
+          : 'night log, no date'
       return el('li', '', el('cite', '', `${id}, ${when}`), el('blockquote', '', text))
     }),
   )
@@ -59,36 +63,69 @@ function render({ morningDate, items, sources, leftOut, warnings }) {
       'section',
       priority,
       el('h2', '', `${title} (${matching.length})`),
-      matching.length ? el('ul', '', ...matching.map((item) => itemCard(item, sources))) : el('p', '', 'Nothing in this section.'),
+      matching.length
+        ? el('ul', '', ...matching.map((item) => itemCard(item, sources)))
+        : el('p', '', 'Nothing in this section.'),
     )
   }
 
   $('handover').replaceChildren(
-    ...(warnings.length ? [el('div', 'warnings', el('h2', '', 'Check first'), el('ul', '', ...warnings.map((text) => el('li', '', text))))] : []),
-    ...(items.length ? [section('Act now', 'act'), section('Pending', 'pending'), section('For your information', 'fyi')] : []),
+    ...(warnings.length
+      ? [
+          el(
+            'div',
+            'warnings',
+            el('h2', '', 'Check first'),
+            el('ul', '', ...warnings.map((text) => el('li', '', text))),
+          ),
+        ]
+      : []),
+    ...(items.length
+      ? [section('Act now', 'act'), section('Pending', 'pending'), section('For your information', 'fyi')]
+      : []),
     ...(earlier.length
-      ? [el('details', 'more', el('summary', '', `Closed on earlier nights (${earlier.length})`), el('ul', '', ...earlier.map((item) => itemCard(item, sources))))]
+      ? [
+          el(
+            'details',
+            'more',
+            el('summary', '', `Closed on earlier nights (${earlier.length})`),
+            el('ul', '', ...earlier.map((item) => itemCard(item, sources))),
+          ),
+        ]
       : []),
     ...(leftOut.length
-      ? [el('details', 'more', el('summary', '', `Log lines with nothing to report (${leftOut.length})`), sourceList(leftOut, sources))]
+      ? [
+          el(
+            'details',
+            'more',
+            el('summary', '', `Log lines with nothing to report (${leftOut.length})`),
+            sourceList(leftOut, sources),
+          ),
+        ]
       : []),
   )
   $('status').textContent = `Handover for ${morningDate}, 07:00 hotel time.`
 }
 
 async function load() {
-  const request = (latestRequest = {})
+  const request = {}
+  latestRequest = request
   const morningDate = $('morning').value
   $('error').hidden = true
   $('handover').replaceChildren()
-  $('status').textContent = morningDate ? `Preparing the handover for ${morningDate}. This can take a minute.` : 'Loading the hotel log.'
+  $('status').textContent = morningDate
+    ? `Preparing the handover for ${morningDate}. This can take a minute.`
+    : 'Loading the hotel log.'
 
   try {
     if (!feed) {
       const [events, prose] = await Promise.all([getOk('/data/events.json'), getOk('/data/night-logs.md')])
       feed = { ...(await events.json()), proseText: await prose.text() }
       $('hotel').textContent = feed.hotel.name
-      $('morning').value ||= feed.events.map((event) => event.timestamp.slice(0, 10)).sort().at(-1)
+      $('morning').value ||= feed.events
+        .map((event) => event.timestamp.slice(0, 10))
+        .sort()
+        .at(-1)
       return load()
     }
     const { hotel, events, proseText } = feed

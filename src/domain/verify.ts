@@ -12,7 +12,9 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
   const checked = threads.map((thread): Thread => {
     const ids = thread.entries.map((entry) => entry.id)
     const cited = ids.flatMap((id) => byId.get(id) ?? [])
-    const evidence = JSON.stringify(cited.map(({ id, ...facts }) => facts)).toLowerCase().replace(/(?<=\d),(?=\d)/g, '')
+    const evidence = JSON.stringify(cited.map(({ id, ...facts }) => facts))
+      .toLowerCase()
+      .replace(/(?<=\d),(?=\d)/g, '')
     const numbers = new Set((evidence.match(/\d+/g) ?? []).map(Number))
     NUMBER_WORDS.forEach((word, n) => {
       if (new RegExp(`\\b${word}\\b`).test(evidence) || evidence.includes(CHINESE_DIGITS[n]!)) numbers.add(n)
@@ -23,12 +25,17 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
       ...(claim.match(/\d+/g) ?? []).filter((n) => !numbers.has(Number(n))),
       ...guests.filter((name) => claim.includes(name) && !evidence.includes(name.toLowerCase())),
       // A capital in mid-sentence is most likely a name, day or month.
-      ...(claim.match(/(?<=[a-z,;] )[A-Z][a-z]{2,}/g) ?? []).filter((word) => word !== 'Room' && !evidence.includes(word.toLowerCase())),
+      ...(claim.match(/(?<=[a-z,;] )[A-Z][a-z]{2,}/g) ?? []).filter(
+        (word) => word !== 'Room' && !evidence.includes(word.toLowerCase()),
+      ),
     ]
     const unknown = ids.filter((id) => !byId.has(id))
     if (!unsupported.length && !unknown.length && ids.length) return thread
 
-    problems.push({ ids, reason: `not in the cited sources: ${[...new Set([...unknown, ...unsupported])].join(', ') || 'no source cited'}` })
+    problems.push({
+      ids,
+      reason: `not in the cited sources: ${[...new Set([...unknown, ...unsupported])].join(', ') || 'no source cited'}`,
+    })
     // Keep the history, but show the original words instead of the unverified ones.
     return {
       ...thread,
@@ -50,13 +57,15 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
     leftOut,
     threads: [
       ...checked.filter((thread) => thread.entries.length),
-      ...missed.map((entry): Thread => ({
-        entries: [{ id: entry.id, effect: entry.event?.status === 'resolved' ? 'info' : 'opens' }],
-        summary: entry.text,
-        action: null,
-        unclear: [UNVERIFIED],
-        urgentBecause: [],
-      })),
+      ...missed.map(
+        (entry): Thread => ({
+          entries: [{ id: entry.id, effect: entry.event?.status === 'resolved' ? 'info' : 'opens' }],
+          summary: entry.text,
+          action: null,
+          unclear: [UNVERIFIED],
+          urgentBecause: [],
+        }),
+      ),
     ],
   }
 }

@@ -1,52 +1,62 @@
 import { type Entry, type Item, type Thread, URGENCY } from './schema.ts'
 
 const PRIORITIES = ['act', 'pending', 'fyi']
+const LEAVES_OPEN = ['opens', 'reopens', 'updates']
 
 export function decide(threads: Thread[], entries: Entry[], morningDate: string): Item[] {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]))
-  const isUnresolved = (id: string) => ['unresolved', 'pending'].includes(byId.get(id)?.event?.status ?? '')
-
-  // An entry logged as unresolved has to leave something open, whatever the model says.
-  const keptOpen = new Set(
-    threads.flatMap((thread) => thread.entries.filter((e) => ['opens', 'reopens', 'updates'].includes(e.effect)).map((e) => e.id)),
-  )
-
   // Most urgent reason first, so the top of "Act now" is the right place to start.
-  const urgency = ({ urgentBecause }: Thread) => Math.min(...urgentBecause.map((reason) => URGENCY.indexOf(reason)), URGENCY.length)
+  const urgency = ({ urgentBecause }: Thread) =>
+    Math.min(...urgentBecause.map((reason) => URGENCY.indexOf(reason)), URGENCY.length)
+  const keptOpen = new Set(
+    threads.flatMap((thread) => thread.entries.filter((e) => LEAVES_OPEN.includes(e.effect)).map((e) => e.id)),
+  )
 
   return threads
     .toSorted((a, b) => urgency(a) - urgency(b))
     .map((thread): Item => {
-      const order = entries.filter((entry) => thread.entries.some(({ id }) => id === entry.id))
-      // Undated prose is treated as tonight's, so it is not mistaken for old news.
-      const history = order
-        .map(({ id, shiftEnds }) => ({ id, shiftEnds: shiftEnds ?? morningDate, effect: thread.entries.find((e) => e.id === id)!.effect }))
-        .sort((a, b) => a.shiftEnds.localeCompare(b.shiftEnds))
+      const { summary, action, urgentBecause } = thread
+      const cited = entries.filter((entry) => thread.entries.some(({ id }) => id === entry.id))
+      const { open, state } = replay(thread, cited, keptOpen, morningDate)
 
-      let open = false
-      let resolvedOn = ''
-      for (const { id, shiftEnds, effect } of history) {
-        if (effect === 'opens' || effect === 'reopens' || (isUnresolved(id) && (effect === 'updates' || !keptOpen.has(id)))) {
-          open = true
-        } else if (effect === 'resolves') {
-          open = false
-          resolvedOn = shiftEnds
-        }
-      }
-
-      const isNew = history[0]!.shiftEnds === morningDate
       const unclear = [...thread.unclear]
-      if (order.some((entry) => !entry.shiftEnds)) unclear.push('The log does not say which night this happened.')
+      if (cited.some((entry) => !entry.shiftEnds)) unclear.push('The log does not say which night this happened.')
 
       return {
-        text: [thread.summary, thread.action && `Next: ${thread.action}`, ...unclear.map((note) => `Unclear: ${note}`)].filter(Boolean).join(' '),
-        summary: thread.summary,
-        action: thread.action,
+        text: [summary, action && `Next: ${action}`, ...unclear.map((note) => `Unclear: ${note}`)]
+          .filter(Boolean)
+          .join(' '),
+        summary,
+        action,
         unclear,
-        priority: !open ? 'fyi' : thread.urgentBecause.length ? 'act' : 'pending',
-        state: isNew ? 'new_tonight' : open ? 'still_open' : resolvedOn === morningDate ? 'newly_resolved' : 'resolved_earlier',
-        refs: history.map(({ id }) => id),
+        priority: !open ? 'fyi' : urgentBecause.length ? 'act' : 'pending',
+        state,
+        refs: cited.map(({ id }) => id),
       }
     })
     .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority))
+}
+
+function replay(thread: Thread, cited: Entry[], keptOpen: Set<string>, morningDate: string) {
+  let open = false
+  let resolvedOn = ''
+
+  // Undated prose counts as tonight's, so it is not mistaken for old news.
+  for (const { id, shiftEnds, event } of cited) {
+    const { effect } = thread.entries.find((entry) => entry.id === id)!
+    const unresolved = event?.status === 'unresolved' || event?.status === 'pending'
+
+    // An entry logged as unresolved has to leave something open, whatever the model says.
+    if (effect === 'opens' || effect === 'reopens' || (unresolved && (effect === 'updates' || !keptOpen.has(id)))) {
+      open = true
+    } else if (effect === 'resolves') {
+      open = false
+      resolvedOn = shiftEnds ?? morningDate
+    }
+  }
+
+  let state: Item['state'] = 'resolved_earlier'
+  if ((cited[0]!.shiftEnds ?? morningDate) === morningDate) state = 'new_tonight'
+  else if (open) state = 'still_open'
+  else if (resolvedOn === morningDate) state = 'newly_resolved'
+  return { open, state }
 }

@@ -5,7 +5,6 @@ import type { Handover, Interpretation } from '../src/domain/schema.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const { hotel, events } = JSON.parse(read('../data/events.json'))
-const sample = { hotel, events, proseText: read('../data/night-logs.md') }
 const empty = { hotel, events: [], proseText: '', morningDate: '2026-05-30' }
 
 async function post(payload: unknown, interpret = vi.fn<() => Promise<Interpretation>>()) {
@@ -45,11 +44,26 @@ describe('requests', () => {
   })
 
   test('reports a failed generation, then recovers on retry', async () => {
-    const interpret = vi.fn<() => Promise<Interpretation>>().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ threads: [], notOperational: [] })
+    const interpret = vi
+      .fn<() => Promise<Interpretation>>()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue({ threads: [], notOperational: [] })
     const { status, body, send } = await post({ ...empty, events: [events[0]] }, interpret)
     expect(status).toBe(502)
     expect(body).not.toHaveProperty('items')
     expect((await send()).status).toBe(200)
+  })
+
+  test('keeps a partly verified reply when the second attempt fails', async () => {
+    const interpret = vi
+      .fn<() => Promise<Interpretation>>()
+      .mockResolvedValueOnce({ threads: [], notOperational: [] })
+      .mockRejectedValue(new Error('timeout'))
+    const { status, body } = await post({ ...empty, events: [events[0]] }, interpret)
+    expect(status).toBe(200)
+    expect(body.items[0]!.summary).toBe(events[0].description)
+    expect(body.warnings).toContainEqual(expect.stringContaining('could not be verified'))
   })
 
   test('asks once more after a bad reply, then shows the original text', async () => {
@@ -65,13 +79,21 @@ describe('requests', () => {
 test('logs why a summary was rejected, without the guest name', async () => {
   const lines: string[] = []
   const reply = { entries: [{ id: 'evt_0001', effect: 'info' as const }], action: null, unclear: [], urgentBecause: [] }
-  const app = await buildApp(async () => ({ threads: [{ ...reply, summary: 'Paid SGD 999 by Marcus.' }], notOperational: [] }), {
-    stream: { write: (line: string) => void lines.push(line) },
-  })
+  const app = await buildApp(
+    async () => ({ threads: [{ ...reply, summary: 'Paid SGD 999 by Marcus.' }], notOperational: [] }),
+    {
+      stream: { write: (line: string) => void lines.push(line) },
+    },
+  )
   await app.inject({ method: 'POST', url: '/handover', payload: { ...empty, events: [events[0]] } })
 
   const rejected = lines.map((line) => JSON.parse(line)).find((line) => line.event === 'grounding_failed')
-  expect(rejected).toMatchObject({ hotelId: 'lumen-sg', morningDate: '2026-05-30', stage: 'verify', sourceIds: ['evt_0001'] })
+  expect(rejected).toMatchObject({
+    hotelId: 'lumen-sg',
+    morningDate: '2026-05-30',
+    stage: 'verify',
+    sourceIds: ['evt_0001'],
+  })
   expect(rejected.reason).toContain('999')
   expect(lines.join()).not.toMatch(/Marcus|Tan Wei Ming/)
 })
