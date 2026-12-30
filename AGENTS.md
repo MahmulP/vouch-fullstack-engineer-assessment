@@ -13,7 +13,8 @@ The structure is in [DESIGN.md](DESIGN.md).
 - Node.js 24, TypeScript in strict mode, run directly by Node with no build step
 - Fastify for HTTP, with its built-in Pino logger for JSON logs
 - Zod for request validation and for the model's output schema
-- Claude through the official `@anthropic-ai/sdk`
+- Any OpenAI-compatible model, through the official `openai` SDK
+- Biome for linting and formatting
 - Plain HTML, CSS and JavaScript for the browser view, served by the same app
 - Vitest for tests
 - Docker for deployment
@@ -34,9 +35,10 @@ Keep these as separate modules. Only step 3 may call the model.
 
 - Write the least code that does the job and still reads clearly.
 - Make a function only when it is reused, or when it is one step of the pipeline. Otherwise keep the code inline.
-- Keep dependencies pointing inwards: `domain/` imports nothing from HTTP or Claude code.
+- Keep dependencies pointing inwards: `domain/` imports nothing from HTTP or model code.
 - Comment only what the code cannot show, such as a reason or a trap. One short line.
 - No speculative options, wrappers or abstractions.
+- Run `npm run format`, `npm run typecheck` and `npm test` before committing. CI rejects anything that fails them, including functions that are too complex. Split the function; do not switch the rule off.
 
 ## Rules that must not be broken
 
@@ -62,7 +64,7 @@ Keep these as separate modules. Only step 3 may call the model.
 ### Failure
 - If generation fails, return a non-success status with a reason and a request ID. Never return an empty `items` list as if the night were clear.
 - An empty feed returns `200` with a warning to check the feed.
-- Check the model's `stop_reason` before reading its output. Only `end_turn` is usable.
+- Check the model's `finish_reason` before reading its output. Only `stop` is usable. Then check the shape with Zod, because providers enforce JSON differently.
 
 ### Generality
 - Never hard-code a room, guest, event ID or phrase from `data/`. Sample-specific values belong only in tests.
@@ -85,7 +87,7 @@ Add these where they apply:
 
 - `reason` and `sourceIds` for anything excluded, flagged, downgraded or rejected
 - entry counts in and out of each stage
-- model ID, prompt version, `stop_reason`, token usage and duration for model calls
+- model ID, prompt version, `finishReason`, token usage and duration for model calls
 - state and priority for each item, with the rule that chose them
 
 Never log API keys, guest names, or full source text. Log source IDs instead; the original request holds the text.
@@ -107,6 +109,7 @@ The full history is part of the submission.
 - Format: `type: what changed`, with `type` one of `feat`, `fix`, `test`, `docs`, `chore` or `refactor`.
 - Use the body to say why, and what was checked. For a fix, say what was wrong and how it was found.
 - Never squash, amend or rebase commits that have been shared.
+- Pushing to `main` deploys to the server once `DEPLOY_ENABLED` is set, so `main` must always work.
 - Never commit secrets. Keys live in environment variables, and `.env` stays ignored.
 - Push only to the candidate's own remote, and only when asked. Never push to Vouch's assessment repository.
 - When a decision changes, update DECISIONS.md in the same commit.

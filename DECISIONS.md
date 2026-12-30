@@ -1,6 +1,6 @@
 # Decisions
 
-**Status:** built and tested locally with saved model replies. Not yet run against the live Claude API, and not yet deployed.
+**Status:** built and tested locally with saved model replies. Not yet run against a live model, and not yet deployed.
 
 **Time:** started _to fill_, stopped _to fill_.
 
@@ -8,11 +8,13 @@
 
 | Question | Chosen | Why |
 |---|---|---|
-| Model | Claude Opus 5.6, set by `CLAUDE_MODEL` | Accuracy matters more than cost here. Sonnet 5.6 is half the token price if quality holds |
+| Model | Any OpenAI-compatible model, set by `OPENAI_MODEL` and `OPENAI_BASE_URL` | The provider can change without code changes. We started with the Claude SDK and switched |
+| Model output | JSON mode, then our own Zod check | Strict schemas are not supported by every compatible provider |
 | Backend framework | Fastify | JSON logs, request IDs and in-memory API tests are built in. Express would work, but needs extra packages for these |
-| Hosting | Render, from a Dockerfile | A normal long-running server suits a slow model call. The image is not tied to Render |
+| Hosting | Our own server, with Docker, deployed by GitHub Actions | A long-running server suits a slow model call and keeps the cache warm |
+| Code standards | Biome, enforced in CI | One tool for linting, formatting and a limit on function complexity |
 | Browser view | Plain HTML and JavaScript | The brief says it is enough, and there is no second build to maintain |
-| Structure | One app, with `domain/` kept free of HTTP and Claude code | The rules can be tested without a network |
+| Structure | One app, with `domain/` kept free of HTTP and model code | The rules can be tested without a network |
 
 Layers and screens are described in [DESIGN.md](DESIGN.md).
 
@@ -93,15 +95,15 @@ Within `act`, items follow that order of reasons, so safety always comes first.
 
 ## Consistency, cost and privacy
 
-- **Consistency:** the chosen Claude models do not accept a temperature setting. Repeatability comes from code-owned rules, a narrow schema, and an in-memory cache keyed by the input. The cache is lost on restart. In two trial runs of 30 May, every open issue got the same state and priority. After the prompt changed, one item moved from `act` to `pending`: the unconfirmed booking name for room 309.
+- **Consistency:** we do not set a temperature, because some models reject it. Repeatability comes from code-owned rules, a narrow schema, and an in-memory cache keyed by the input. The cache is lost on restart. In two trial runs of 30 May with Claude subagents, every open issue got the same state and priority. After the prompt changed, one item moved from `act` to `pending`: the unconfirmed booking name for room 309.
 - **Cost:** the public endpoint spends API credit, so it accepts at most 30 requests a minute per address and 2 MB per request. Real cost per handover is not measured yet. Token counts are in the logs.
-- **Privacy:** log text, including guest names, is sent to the model provider. Opus 5.6 requires 30-day data retention. Real guest data would need Vouch's agreement first. Our own logs hold source IDs, not names or log text.
+- **Privacy:** log text, including guest names, is sent to the model provider. Check the provider's data retention terms. Real guest data would need Vouch's agreement first. Our own logs hold source IDs, not names or log text.
 
 ## Where AI helped most
 
 1. **Reading the data before coding.** AI compared both files and listed the conflicts, such as the charge that was "settled" and then disputed, and a 48-hour deadline that is only mentioned a day later. Those became the acceptance tests.
 2. **Messy and mixed-language text.** One prompt handles the Chinese and English sample, and an unseen Malay log, with no language-specific rules.
-3. **Testing the prompt without an API key.** Claude subagents received only the production prompt and the normalized input. Their replies became the test fixtures.
+3. **Testing the prompt without an API key.** Claude subagents received only the production prompt and the normalized input. Their replies became the test fixtures. The configured model may answer differently.
 
 It helped least with judging its own output. Every automatic check passed on text that would have misled a manager, and only reading it as one showed the problem.
 
@@ -110,14 +112,15 @@ It helped least with judging its own output. Every automatic check passed on tex
 - **Claim:** the first trial handovers said events happened on "the night of 2026-05-28".
 - **Checked against:** the heading in `data/night-logs.md`, "Night of Wed 27 May → morning Thu 28 May". The date was the morning the shift ended, so a manager would have looked at the wrong night.
 - **Cause:** AI-written code named the field `night` but stored the morning.
-- **Fix:** renamed it to `shiftEnds` and told the model how to write it, in commit `66d59d1`.
+- **Fix:** renamed it to `shiftEnds` and told the model how to write it, in commit `e677102`.
 - **Test:** `grep -o "night of 2026" test/fixtures/reply-*.json | wc -l`
 - **Result:** `0`. A saved reply from the old prompt had five.
 
 ## Unfinished work and limits on unseen input
 
-- **Not run against the live API.** The request code passes type checks, but no real call has been made. Do this first.
-- **Not deployed, and the Docker image has not been built.** A production-only install was started and tested with `curl`.
+- **Not run against a live model.** The request code is tested against a local fake provider only. Results depend on the model chosen, so run both mornings with it first.
+- **Not deployed.** The deploy job has not run against a real server.
+- **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.
 - **Night headings** are read as `2026-05-27`, `27 May`, `May 27` or `5月27日`. Other formats, such as `27/05`, are treated as undated and flagged. Undated entries cannot be checked against the cutoff.
 - **Name checks** rely on known guests and capital letters. An invented name in a script without capitals would pass.
 - **Numbers from timestamps** count as evidence, so a wrong small number could pass if it matches part of a logged time.

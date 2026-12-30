@@ -6,21 +6,21 @@ One Node.js app serves both the API and the browser view.
 
 ```
 request -> app -> handover -> normalize -> interpret -> verify -> decide -> response
-           HTTP   use case    code         Claude      code      code
+           HTTP   use case    code         model       code      code
 ```
 
 | File | Job |
 |---|---|
-| `src/server.ts` | Starts the app with the real Claude client |
+| `src/server.ts` | Starts the app with the real model client |
 | `src/app.ts` | HTTP routes, validation errors, limits |
 | `src/handover.ts` | Runs the pipeline in order, retries once, caches the result |
-| `src/claude.ts` | The only file that knows about Claude |
+| `src/llm.ts` | The only file that knows about the model provider |
 | `src/domain/schema.ts` | Request, model output and response shapes |
 | `src/domain/normalize.ts` | Turns events and prose into one list, and drops later entries |
 | `src/domain/verify.ts` | Checks every statement against its sources |
 | `src/domain/decide.ts` | Works out state and priority |
 
-`domain/` never imports HTTP or Claude code. `handover` receives `interpret` as an argument, so tests can run without a network, and another model can be swapped in.
+`domain/` never imports HTTP or model code. `handover` receives `interpret` as an argument, so tests can run without a network, and another model can be swapped in.
 
 ### Entries
 
@@ -58,3 +58,13 @@ Each item leads with the next step, then what happened, anything unclear, and it
 - **Type:** system fonts, so it loads fast and shows any language in the source text.
 - **Safety:** all text is set with `textContent`, so HTML in a log is shown as text.
 - **Access:** works by keyboard, on a phone, and announces loading and errors to screen readers.
+
+## Delivery
+
+Every push to `main` runs `.github/workflows/ci.yml`:
+
+```
+code standards -> types -> tests -> build and call the image -> deploy over SSH -> wait until healthy
+```
+
+A failed step stops everything after it, so a broken commit never reaches the server. The image is built in GitHub Actions and sent over SSH, so the server needs only Docker, not Node.js or the source code.

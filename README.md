@@ -21,7 +21,7 @@ Design: [DESIGN.md](DESIGN.md). Tradeoffs and limits: [DECISIONS.md](DECISIONS.m
 
 ## Run it
 
-Needs Node.js 24 and a Claude API key.
+Needs Node.js 24 and a key for any OpenAI-compatible model.
 
 ```bash
 npm install
@@ -31,7 +31,7 @@ npm install
 cp .env.example .env
 ```
 
-Put your key in `.env`, then start the app and open http://localhost:3000.
+Fill in `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env`. Set `OPENAI_BASE_URL` too if the provider is not OpenAI. Then start the app and open http://localhost:3000.
 
 ```bash
 npm run dev
@@ -57,11 +57,36 @@ npm test
 npm run typecheck
 ```
 
+```bash
+npm run lint
+```
+
+`npm run format` fixes most lint and formatting problems.
+
 The tests use saved model replies, so they need no key and cost nothing.
 
 ## Deploy
 
-[render.yaml](render.yaml) describes a Render web service built from the [Dockerfile](Dockerfile). In Render, create a Blueprint from this repo and enter `ANTHROPIC_API_KEY` when asked. Any host that runs a Docker image works the same way.
+Every push to `main` is checked, built and deployed by [ci.yml](.github/workflows/ci.yml). Pull requests are only checked.
+
+The server needs an x86-64 processor, Docker with the Compose plugin, and an SSH user who can run `docker` without `sudo`.
+
+Add these under **Settings > Environments > production > Environment secrets**:
+
+| Secret | Value |
+|---|---|
+| `SSH_HOST` | Server address or IP |
+| `SSH_PORT` | SSH port, usually `22` |
+| `SSH_USERNAME` | SSH user |
+| `SSH_PRIVATE_KEY` | The whole private key, including the first and last lines. It must have no passphrase |
+| `DEPLOY_PATH` | Full path to a folder for this app, such as `/opt/handover`. Do not use `~` |
+| `OPENAI_API_KEY` | Model provider key |
+| `OPENAI_MODEL` | Model name, exactly as the provider writes it |
+| `OPENAI_BASE_URL` | Provider address, usually ending in `/v1`. Leave out for OpenAI |
+
+Then, under **Settings > Secrets and variables > Actions > Variables**, set `DEPLOY_ENABLED` to `true`. Until then the deploy job is skipped. Set `APP_PORT` as well if port 3000 is taken on the server.
+
+If the app is behind Nginx or another proxy, raise its read timeout to 300 seconds, because the first handover for a morning can be slow.
 
 ## Trace a bad handover
 
