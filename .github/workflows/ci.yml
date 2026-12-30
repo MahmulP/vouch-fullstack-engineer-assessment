@@ -1,0 +1,82 @@
+name: CI and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Code standards
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build the image and call it
+        run: |
+          docker build -t night-shift-handover .
+          docker run -d --name app -p 3000:3000 -e OPENAI_API_KEY=unused -e OPENAI_MODEL=unused night-shift-handover
+          curl -sS --fail --retry 10 --retry-delay 1 --retry-all-errors localhost:3000/ > /dev/null
+          curl -sS --fail localhost:3000/handover -H 'content-type: application/json' \
+            -d '{"hotel":{"id":"ci","name":"CI","timezone":"+08:00"},"events":[],"proseText":"","morningDate":"2026-05-30"}' |
+            grep 'No input received'
+
+  deploy:
+    needs: check
+    # Stays off until the repository variable DEPLOY_ENABLED is set to true.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency: production
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+      OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+      APP_PORT: ${{ vars.APP_PORT || '3000' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that every secret is filled in
+        run: |
+          for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY DEPLOY_PATH OPENAI_API_KEY OPENAI_MODEL; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing"; missing=1; }
+          done
+          exit "${missing:-0}"
+      - name: Connect to the server
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key)
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n' \
+            "$SSH_HOST" "$SSH_PORT" "$SSH_USERNAME" > ~/.ssh/config
+          ssh server "mkdir -p '$DEPLOY_PATH' && docker compose version"
+      - name: Send the image and settings
+        run: |
+          docker build -t night-shift-handover .
+          docker save night-shift-handover | gzip | ssh server 'gunzip | docker load'
+          scp compose.yaml "server:$DEPLOY_PATH/compose.yaml"
+          printf "%s='%s'\n" OPENAI_API_KEY "$OPENAI_API_KEY" OPENAI_MODEL "$OPENAI_MODEL" \
+            OPENAI_BASE_URL "$OPENAI_BASE_URL" APP_PORT "$APP_PORT" |
+            ssh server "umask 077 && cat > '$DEPLOY_PATH/.env'"
+      - name: Start the new version and wait until it is healthy
+        run: |
+          ssh server "cd '$DEPLOY_PATH' && docker compose up -d --wait --wait-timeout 60"
+          ssh server "docker image prune -f --filter label=app=night-shift-handover"
