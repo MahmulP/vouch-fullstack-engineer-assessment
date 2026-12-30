@@ -9,6 +9,7 @@
 | Question | Chosen | Why |
 |---|---|---|
 | Model | Claude Opus 5.6, set by `CLAUDE_MODEL` | Accuracy matters more than cost here. Sonnet 5.6 is half the token price if quality holds |
+| Backend framework | Fastify | JSON logs, request IDs and in-memory API tests are built in. Express would work, but needs extra packages for these |
 | Hosting | Render, from a Dockerfile | A normal long-running server suits a slow model call. The image is not tied to Render |
 | Browser view | Plain HTML and JavaScript | The brief says it is enough, and there is no second build to maintain |
 | Structure | One app, with `domain/` kept free of HTTP and Claude code | The rules can be tested without a network |
