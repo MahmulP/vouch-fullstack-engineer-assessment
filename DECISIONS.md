@@ -2,7 +2,7 @@
 
 **Status:** deployed at https://vouch.mahmulp.dev and run once with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
-**Time:** started _to fill_, stopped _to fill_.
+**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 01:55 (UTC+7), taken from the first and last commits.
 
 ## Choices
 
@@ -54,7 +54,7 @@ The model labels each entry's effect on its thread: opens, updates, resolves, re
 
 The latest shift is treated as everything after 07:00 the previous day, up to and including 07:00 on the chosen morning. That way an entry logged at 22:50 is not lost because shifts only run "roughly" from 23:00.
 
-The logged `status` is evidence, not the final word. A parcel marked `resolved` may still be sitting at the desk.
+The logged `status` is evidence, not the final word. A parcel marked `resolved` may still be sitting at the desk. There is one safeguard: the model cannot use an entry logged as unresolved as its only proof that everything in it is closed.
 
 ## Priority
 
@@ -138,6 +138,8 @@ It helped least with judging its own output. Every automatic check passed on tex
 5. Add sign-in, a hotel picker, and a way for the manager to report a wrong item.
 6. Alert when a hotel's feed is empty or its handover fails.
 
-## One thing that surprised us
+## One surprising result
 
-The `status` field is not reliable enough to decide what is open. A parcel still waiting at the desk is `resolved`, and a room the system calls in-house looks empty. The text had to outrank the field, with one safeguard: the model cannot use an entry logged as unresolved as its only proof that everything in it is closed.
+One digit nearly pushed the live service past its time limit. For room 309, the model wrote a "4" that was not in the two entries it cited. It probably came from "staying 4 nights" in another entry about the same guest, so it may well have been true.
+
+The check was right to reject it, because a manager could not have traced it. But the app redid the whole handover for that one digit, and the request went from 58 to 116 seconds, nine short of Cloudflare's limit. Checking facts strictly also has to be cheap, or it makes the service less reliable. That is why only rejected entries are now sent again.
