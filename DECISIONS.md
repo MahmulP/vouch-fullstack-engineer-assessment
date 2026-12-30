@@ -134,4 +134,4 @@ It helped least with judging its own output. Every automatic check passed on tex
 
 ## One thing that surprised us
 
-The `status` field is not reliable enough to decide what is open. A parcel still waiting at the desk is `resolved`, and a room the system calls in-house looks empty. The text had to outrank the field, with one safeguard: an entry logged as unresolved can never be closed by the model alone.
+The `status` field is not reliable enough to decide what is open. A parcel still waiting at the desk is `resolved`, and a room the system calls in-house looks empty. The text had to outrank the field, with one safeguard: the model cannot use an entry logged as unresolved as its only proof that everything in it is closed.
