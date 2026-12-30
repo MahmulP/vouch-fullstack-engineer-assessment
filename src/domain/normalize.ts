@@ -24,11 +24,11 @@ export function normalize({ hotel, events, proseText, morningDate }: HandoverReq
   )) {
     // A night runs from just after 07:00 to 07:00 the next day, hotel time.
     const localTime = Date.parse(timestamp) + offset
-    const night = new Date(Math.ceil((localTime - 7 * 3_600_000) / DAY) * DAY).toISOString().slice(0, 10)
-    entries.push({ id, text: description, night, event: { loggedAt: timestamp, ...event } })
+    const shiftEnds = new Date(Math.ceil((localTime - 7 * 3_600_000) / DAY) * DAY).toISOString().slice(0, 10)
+    entries.push({ id, text: description, shiftEnds, event: { loggedAt: timestamp, ...event } })
   }
 
-  let night: string | null = null
+  let shiftEnds: string | null = null
   let count = 0
   for (const block of proseText.split(BLOCKS)) {
     const text = block.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()
@@ -48,17 +48,17 @@ export function normalize({ hotel, events, proseText, morningDate }: HandoverReq
       })
       if (dates.length) {
         const end = dates.length > 1 || /morning/i.test(text) ? dates.at(-1)! : dates[0]! + DAY
-        night = new Date(end).toISOString().slice(0, 10)
+        shiftEnds = new Date(end).toISOString().slice(0, 10)
         continue
       }
-      if (/night|shift/i.test(text)) night = null
+      if (/night|shift/i.test(text)) shiftEnds = null
     }
-    entries.push({ id: `prose-${++count}`, text, night })
+    entries.push({ id: `prose-${++count}`, text, shiftEnds })
   }
 
   const kept = entries
-    .filter((entry) => !entry.night || entry.night <= morningDate)
-    .sort((a, b) => (a.night ?? morningDate).localeCompare(b.night ?? morningDate))
+    .filter((entry) => !entry.shiftEnds || entry.shiftEnds <= morningDate)
+    .sort((a, b) => (a.shiftEnds ?? morningDate).localeCompare(b.shiftEnds ?? morningDate))
   const seen = new Set<string>()
   for (const entry of kept) {
     if (seen.has(entry.id)) {
@@ -70,7 +70,7 @@ export function normalize({ hotel, events, proseText, morningDate }: HandoverReq
 
   if (!events.length && !proseText.trim()) {
     warnings.push('No input received; verify the feed.')
-  } else if (!kept.some((entry) => entry.night === morningDate)) {
+  } else if (!kept.some((entry) => entry.shiftEnds === morningDate)) {
     warnings.push(`No entries found for the shift ending ${morningDate}; verify the feed.`)
   }
   return { entries: kept, excluded: entries.filter((entry) => !kept.includes(entry)).map((entry) => entry.id), warnings }

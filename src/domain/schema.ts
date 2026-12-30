@@ -21,6 +21,8 @@ export const handoverRequest = z.object({
   morningDate: z.iso.date(),
 })
 
+export const URGENCY = ['safety', 'departing_guest', 'legal_deadline', 'property', 'money'] as const
+
 export const interpretation = z.object({
   threads: z.array(
     z.object({
@@ -33,7 +35,7 @@ export const interpretation = z.object({
       summary: z.string(),
       action: z.string().nullable(),
       unclear: z.array(z.string()),
-      urgentBecause: z.array(z.enum(['safety', 'legal_deadline', 'departing_guest', 'property', 'money'])),
+      urgentBecause: z.array(z.enum(URGENCY)),
     }),
   ),
   notOperational: z.array(z.string()),
@@ -46,8 +48,8 @@ export type Thread = Interpretation['threads'][number]
 export type Entry = {
   id: string
   text: string
-  // Date of the morning this entry's shift ends. Null when the log gives no readable date.
-  night: string | null
+  // The morning the shift ended, or null when the log gives no readable date.
+  shiftEnds: string | null
   event?: { loggedAt: string; type: string; room?: string | null; guest?: string | null; status?: string | null }
 }
 
@@ -64,7 +66,7 @@ export type Item = {
 export type Handover = {
   morningDate: string
   items: Item[]
-  sources: Record<string, { text: string; night: string | null; loggedAt?: string }>
+  sources: Record<string, { text: string; shiftEnds: string | null; loggedAt?: string }>
   leftOut: string[]
   warnings: string[]
 }

@@ -2,14 +2,20 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
+import Fastify, { type FastifyError, type FastifyServerOptions, LogController } from 'fastify'
 import { handoverRequest } from './domain/schema.ts'
 import { createHandover, GenerationError, type Interpret } from './handover.ts'
 
 const root = join(import.meta.dirname, '..')
 
 export async function buildApp(interpret: Interpret, logger: FastifyServerOptions['logger'] = true) {
-  const app = Fastify({ logger, trustProxy: true, bodyLimit: 2_000_000, genReqId: () => randomUUID(), requestIdLogLabel: 'requestId' })
+  const app = Fastify({
+    logger,
+    logController: new LogController({ requestIdLogLabel: 'requestId' }),
+    genReqId: () => randomUUID(),
+    bodyLimit: 2_000_000,
+    trustProxy: true,
+  })
   const generate = createHandover(interpret)
 
   await app.register(rateLimit, { global: false })

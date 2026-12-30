@@ -20,7 +20,7 @@ Judge from the text, not only the status field: something marked resolved may st
 For each thread write, in plain English:
 - summary: the situation as of this morning in one or two short sentences, not a history.
 - action: the next step for the morning team, or null if there is none. Word charges, refunds and credits as something to check or decide, never as approved, unless a source says so.
-- unclear: missing details, contradictions between entries, and unconfirmed assumptions. Use an empty list if there are none.
+- unclear: contradictions between entries, unconfirmed assumptions, and missing details that change what the manager does next. At most two short notes, most important first. Skip trivia, and use an empty list if nothing matters.
 - urgentBecause: every reason that applies to an open issue this morning, or an empty list.
   - safety: someone may be hurt or unwell, or there is an active hazard
   - legal_deadline: a reporting or legal deadline is near or past
@@ -31,6 +31,8 @@ For each thread write, in plain English:
 Grounding rules:
 - Use only facts from the entries in that thread. Do not add general knowledge.
 - Copy numbers, rooms, amounts, times and names exactly as logged. Do not count, calculate or convert them. Keep names in their original script.
+- shiftEnds is the morning a shift ended. Write "the shift ending 2026-01-15", never "the night of 2026-01-15".
+- You may say a deadline has passed only when the logged times clearly show it.
 - Never turn "tomorrow" or "tonight" into a date. Say when it was logged. If a departure day is ambiguous, say so in unclear.
 - If a guest should already have left, say the outcome is not recorded.
 

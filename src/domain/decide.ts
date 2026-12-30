@@ -1,6 +1,6 @@
-import type { Entry, Item, Thread } from './schema.ts'
+import { type Entry, type Item, type Thread, URGENCY } from './schema.ts'
 
-const PRIORITY_ORDER = { act: 0, pending: 1, fyi: 2 }
+const PRIORITIES = ['act', 'pending', 'fyi']
 
 export function decide(threads: Thread[], entries: Entry[], morningDate: string): Item[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
@@ -11,28 +11,32 @@ export function decide(threads: Thread[], entries: Entry[], morningDate: string)
     threads.flatMap((thread) => thread.entries.filter((e) => ['opens', 'reopens', 'updates'].includes(e.effect)).map((e) => e.id)),
   )
 
+  // Most urgent reason first, so the top of "Act now" is the right place to start.
+  const urgency = ({ urgentBecause }: Thread) => Math.min(...urgentBecause.map((reason) => URGENCY.indexOf(reason)), URGENCY.length)
+
   return threads
+    .toSorted((a, b) => urgency(a) - urgency(b))
     .map((thread): Item => {
       const order = entries.filter((entry) => thread.entries.some(({ id }) => id === entry.id))
       // Undated prose is treated as tonight's, so it is not mistaken for old news.
       const history = order
-        .map(({ id, night }) => ({ id, night: night ?? morningDate, effect: thread.entries.find((e) => e.id === id)!.effect }))
-        .sort((a, b) => a.night.localeCompare(b.night))
+        .map(({ id, shiftEnds }) => ({ id, shiftEnds: shiftEnds ?? morningDate, effect: thread.entries.find((e) => e.id === id)!.effect }))
+        .sort((a, b) => a.shiftEnds.localeCompare(b.shiftEnds))
 
       let open = false
       let resolvedOn = ''
-      for (const { id, night, effect } of history) {
+      for (const { id, shiftEnds, effect } of history) {
         if (effect === 'opens' || effect === 'reopens' || (isUnresolved(id) && (effect === 'updates' || !keptOpen.has(id)))) {
           open = true
         } else if (effect === 'resolves') {
           open = false
-          resolvedOn = night
+          resolvedOn = shiftEnds
         }
       }
 
-      const isNew = history[0]!.night === morningDate
+      const isNew = history[0]!.shiftEnds === morningDate
       const unclear = [...thread.unclear]
-      if (order.some((entry) => !entry.night)) unclear.push('The log does not say which night this happened.')
+      if (order.some((entry) => !entry.shiftEnds)) unclear.push('The log does not say which night this happened.')
 
       return {
         text: [thread.summary, thread.action && `Next: ${thread.action}`, ...unclear.map((note) => `Unclear: ${note}`)].filter(Boolean).join(' '),
@@ -44,5 +48,5 @@ export function decide(threads: Thread[], entries: Entry[], morningDate: string)
         refs: history.map(({ id }) => id),
       }
     })
-    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+    .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority))
 }

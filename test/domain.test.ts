@@ -6,7 +6,7 @@ import { verify } from '../src/domain/verify.ts'
 
 const hotel = { id: 'h', name: 'H', timezone: '+08:00' }
 const event = (id: string, timestamp: string, status = 'unresolved') => ({ id, timestamp, type: 'note', description: `about ${id}`, status })
-const entry = (id: string, night: string | null, text = 'text', extra = {}): Entry => ({ id, night, text, event: { loggedAt: '', type: 'note', ...extra } })
+const entry = (id: string, shiftEnds: string | null, text = 'text', extra = {}): Entry => ({ id, shiftEnds, text, event: { loggedAt: '', type: 'note', ...extra } })
 const thread = (entries: [string, Thread['entries'][number]['effect']][], extra = {}): Thread => ({
   entries: entries.map(([id, effect]) => ({ id, effect })),
   summary: 'Summary',
@@ -25,7 +25,7 @@ describe('normalize', () => {
       event('night-before', '2026-05-28T07:00:00+08:00'),
     ]
     const { entries, excluded } = normalize({ hotel, events, proseText: '', morningDate: '2026-05-29' })
-    expect(entries.map((e) => [e.id, e.night])).toEqual([
+    expect(entries.map((e) => [e.id, e.shiftEnds])).toEqual([
       ['night-before', '2026-05-28'],
       ['utc', '2026-05-29'],
       ['at-cutoff', '2026-05-29'],
@@ -43,7 +43,7 @@ describe('normalize', () => {
     ['## Thursday night', null],
   ])('dates prose under "%s"', (heading, night) => {
     const { entries } = normalize({ hotel, events: [], proseText: `${heading}\nTap drips.\n- Lift stuck.`, morningDate: '2026-05-29' })
-    expect(entries.filter((e) => !e.text.startsWith('#')).map((e) => [e.text, e.night])).toEqual([
+    expect(entries.filter((e) => !e.text.startsWith('#')).map((e) => [e.text, e.shiftEnds])).toEqual([
       ['Tap drips.', night],
       ['Lift stuck.', night],
     ])
@@ -51,7 +51,7 @@ describe('normalize', () => {
 
   test('picks the closest year across new year', () => {
     const { entries } = normalize({ hotel, events: [], proseText: '## Night of 31 Dec\n\nQuiet.', morningDate: '2027-01-01' })
-    expect(entries[0]!.night).toBe('2027-01-01')
+    expect(entries[0]!.shiftEnds).toBe('2027-01-01')
   })
 
   test('keeps both entries when IDs repeat, and warns', () => {
@@ -79,6 +79,11 @@ describe('decide', () => {
     ['unresolved entry mislabelled as closed', [['mon', 'opens'], ['fri-unresolved', 'resolves']], 'still_open', 'pending'],
   ])('%s', (_name, history, state, priority) => {
     expect(decide([thread(history)], entries, '2026-05-29')[0]).toMatchObject({ state, priority })
+  })
+
+  test('puts safety above money', () => {
+    const items = decide([thread([['mon', 'opens']], { urgentBecause: ['money'] }), thread([['tue', 'opens']], { urgentBecause: ['money', 'safety'] })], entries, '2026-05-29')
+    expect(items.map((item) => item.refs[0])).toEqual(['tue', 'mon'])
   })
 
   test('only open issues can be urgent', () => {

@@ -58,7 +58,7 @@ export function createHandover(interpret: Interpret) {
     for (const { refs, state, priority } of items) {
       log.info({ stage: 'decide', event: 'item_decided', sourceIds: refs, state, priority })
     }
-    const sources = Object.fromEntries(entries.map(({ id, text, night, event }) => [id, { text, night, loggedAt: event?.loggedAt }]))
+    const sources = Object.fromEntries(entries.map(({ id, text, shiftEnds, event }) => [id, { text, shiftEnds, loggedAt: event?.loggedAt }]))
     return { morningDate, items, sources, leftOut, warnings }
   }
 }

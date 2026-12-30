@@ -24,7 +24,7 @@ request -> app -> handover -> normalize -> interpret -> verify -> decide -> resp
 
 ### Entries
 
-Events and prose paragraphs both become an entry with an `id`, the original `text` and a `night`. The night is the morning its shift ends, so 23:30 on 28 May and 02:00 on 29 May both belong to `2026-05-29`. State then becomes a comparison of dates.
+Events and prose paragraphs both become an entry with an `id`, the original `text` and `shiftEnds`, the morning its shift ended. So 23:30 on 28 May and 02:00 on 29 May both belong to `2026-05-29`. State then becomes a comparison of dates.
 
 ### Responses
 
