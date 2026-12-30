@@ -1,8 +1,8 @@
 # Decisions
 
-**Status:** deployed at https://vouch.mahmulp.dev and run twice with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
+**Status:** deployed at https://vouch.mahmulp.dev and run four times with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
-**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:02 (UTC+7), taken from the first and last commits.
+**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:09 (UTC+7), taken from the first and last commits. This is longer than the two hours in the brief. I had connection issues while working, and GitHub Actions never started a job for this repo, so I had to deploy by hand.
 
 ## Choices
 
@@ -120,9 +120,10 @@ It helped least with judging its own output. Every automatic check passed on tex
 
 ## Unfinished work and limits on unseen input
 
-- **Live results are two runs per morning and one unseen log.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took 6 seconds.
-- **Priorities can change between runs.** In two live runs every issue kept its state, but two moved between `act` and `pending`: the room 309 deposit on 29 May, and the room 226 damage fee on 30 May. The `money` rule was too vague, and nothing covered a guest's 8 a.m. appointment in the unseen log. Both rules were rewritten, but have not been repeated on the live model yet.
-- **Slow first requests.** On the live model, one call took 58 seconds for 29 May and 74 for 30 May. A second full call took 29 May to 116 seconds, and Cloudflare gives up at 125 with a `524` that has no request ID. Now only the rejected entries are sent again. The latest runs took 57 and 77 seconds, but probably needed no retry, so the shorter retry has not been timed live. A skipped entry still causes a full second call. The server keeps working after a `524` and caches the result, so trying again should succeed.
+- **Live results are four runs per morning, and one unseen log run twice.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took 6 seconds.
+- **Priorities can still change between runs.** The first two live runs moved the room 309 deposit and the room 226 damage fee between `act` and `pending`, so the `money` rule was rewritten and an appointment rule added. In the next two runs of each morning, both stayed the same. The room 117 parcel still moved between `pending` and `fyi`, because it is logged as resolved but is still waiting at the desk.
+- **"Not logged" claims are not checked.** One 30 May run said no check-in times were logged for the passport backlog, but room 204's is in the log. The checks catch invented facts, not a wrong claim that something is missing.
+- **Slow first requests.** On the live model, one call took 58 seconds for 29 May and 74 for 30 May. A second full call took 29 May to 116 seconds, and Cloudflare gives up at 125 with a `524` that has no request ID. Now only the rejected entries are sent again, but that retry has not been timed live. Later runs took 56 to 86 seconds, except one for 30 May that failed with a `504` at 121 seconds. The same request worked a few minutes later. A skipped entry still causes a full second call. The server keeps working after a timeout and caches the result, so trying again should succeed.
 - **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
 - **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.
 - **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.
