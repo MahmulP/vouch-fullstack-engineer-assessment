@@ -1,0 +1,60 @@
+# Design
+
+One Node.js app serves both the API and the browser view.
+
+## Backend
+
+```
+request -> app -> handover -> normalize -> interpret -> verify -> decide -> response
+           HTTP   use case    code         Claude      code      code
+```
+
+| File | Job |
+|---|---|
+| `src/server.ts` | Starts the app with the real Claude client |
+| `src/app.ts` | HTTP routes, validation errors, limits |
+| `src/handover.ts` | Runs the pipeline in order, retries once, caches the result |
+| `src/claude.ts` | The only file that knows about Claude |
+| `src/domain/schema.ts` | Request, model output and response shapes |
+| `src/domain/normalize.ts` | Turns events and prose into one list, and drops later entries |
+| `src/domain/verify.ts` | Checks every statement against its sources |
+| `src/domain/decide.ts` | Works out state and priority |
+
+`domain/` never imports HTTP or Claude code. `handover` receives `interpret` as an argument, so tests can run without a network, and another model can be swapped in.
+
+### Entries
+
+Events and prose paragraphs both become an entry with an `id`, the original `text` and a `night`. The night is the morning its shift ends, so 23:30 on 28 May and 02:00 on 29 May both belong to `2026-05-29`. State then becomes a comparison of dates.
+
+### Responses
+
+| Case | Status |
+|---|---|
+| Handover generated | `200` |
+| Empty feed | `200` with a warning |
+| Bad JSON, dates or types | `400` |
+| Body too large | `413` |
+| Too many requests | `429` |
+| Generation failed | `502` with a `requestId` |
+
+## Frontend
+
+The reader is a manager at 7am who needs to know what to do first. The page is one column, read top to bottom, like a printed handover sheet.
+
+1. Hotel, date picker and a **Load handover** button
+2. Warnings about the feed
+3. **Act now**, **Pending**, then **For your information**
+4. Closed on earlier nights, and log lines left out. Both are collapsed
+
+Each item shows what happened, the next step, anything unclear, and its state. **View source** opens the original text in place.
+
+| State | What the manager sees |
+|---|---|
+| Loading | Which morning is being prepared, and that it can take a minute |
+| Failed | The reason, the request ID and a **Try again** button. The old handover is removed |
+| Nothing in a section | "Nothing in this section", never "all clear" |
+
+- **Colour:** neutral page, with red used only for "Act now".
+- **Type:** system fonts, so it loads fast and shows any language in the source text.
+- **Safety:** all text is set with `textContent`, so HTML in a log is shown as text.
+- **Access:** works by keyboard, on a phone, and announces loading and errors to screen readers.

@@ -2,15 +2,15 @@
 
 Rules for anyone, human or AI, working in this repo. Requirements are in [BRIEF.md](BRIEF.md). Reasons and tradeoffs are in [DECISIONS.md](DECISIONS.md). If this file and the brief disagree, the brief wins.
 
-**Status:** design agreed on paper, no application code yet. Items marked _(proposed)_ wait on a decision in DECISIONS.md.
+The structure is in [DESIGN.md](DESIGN.md).
 
 ## What we are building
 
 `POST /handover` turns a hotel's structured events and free-text night log into an action-first handover for the morning manager. A small browser view uses the same endpoint. It will run unattended, so a wrong statement is worse than a missing nicety.
 
-## Stack _(proposed)_
+## Stack
 
-- Node.js 24, TypeScript in strict mode
+- Node.js 24, TypeScript in strict mode, run directly by Node with no build step
 - Fastify for HTTP, with its built-in Pino logger for JSON logs
 - Zod for request validation and for the model's output schema
 - Claude through the official `@anthropic-ai/sdk`
@@ -27,8 +27,16 @@ Keep these as separate modules. Only step 3 may call the model.
 1. **Validate** the request. Bad input is a `4xx`.
 2. **Normalize:** split prose into source entries, assign IDs, and drop everything after the cutoff.
 3. **Interpret** (model): translate, group entries into threads, and label each entry's effect.
-4. **Decide** (code): work out state and priority from those labels.
-5. **Verify** (code): check grounding and coverage before responding.
+4. **Verify** (code): check grounding and coverage.
+5. **Decide** (code): work out state and priority from the checked labels.
+
+## Code style
+
+- Write the least code that does the job and still reads clearly.
+- Make a function only when it is reused, or when it is one step of the pipeline. Otherwise keep the code inline.
+- Keep dependencies pointing inwards: `domain/` imports nothing from HTTP or Claude code.
+- Comment only what the code cannot show, such as a reason or a trap. One short line.
+- No speculative options, wrappers or abstractions.
 
 ## Rules that must not be broken
 
