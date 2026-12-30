@@ -8,6 +8,7 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const guests = entries.flatMap((entry) => entry.event?.guest ?? [])
   const problems: { ids: string[]; reason: string }[] = []
+  const accepted: Thread[] = []
 
   const checked = threads.map((thread): Thread => {
     const ids = thread.entries.map((entry) => entry.id)
@@ -30,7 +31,10 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
       ),
     ]
     const unknown = ids.filter((id) => !byId.has(id))
-    if (!unsupported.length && !unknown.length && ids.length) return thread
+    if (!unsupported.length && !unknown.length && ids.length) {
+      accepted.push(thread)
+      return thread
+    }
 
     problems.push({
       ids,
@@ -54,6 +58,8 @@ export function verify({ threads, notOperational }: Interpretation, entries: Ent
 
   return {
     problems,
+    accepted,
+    missed,
     leftOut,
     threads: [
       ...checked.filter((thread) => thread.entries.length),

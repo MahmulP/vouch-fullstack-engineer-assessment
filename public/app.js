@@ -114,7 +114,7 @@ async function load() {
   $('error').hidden = true
   $('handover').replaceChildren()
   $('status').textContent = morningDate
-    ? `Preparing the handover for ${morningDate}. This can take a minute.`
+    ? `Preparing the handover for ${morningDate}. This can take a minute or two.`
     : 'Loading the hotel log.'
 
   try {

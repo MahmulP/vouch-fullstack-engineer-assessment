@@ -75,7 +75,7 @@ Within `act`, items follow that order of reasons, so safety always comes first.
 3. The model must return a fixed schema. It has no tools.
 4. Code rejects unknown refs, and numbers, guest names or capitalised words that are absent from the cited sources.
 5. Code adds back every structured event the model skipped. Prose with nothing to report is listed in `leftOut`, where the manager can read it.
-6. If any check fails, the model is asked once more and told what was wrong. Items that still fail show their original source text with a flag.
+6. If an item fails a check, the model is asked once more about that item's entries only, and told what was wrong. If it skipped an entry, it redoes everything, because that entry may belong to an existing issue. Items that still fail show their original source text with a flag.
 7. If the whole generation fails, the caller gets an error and never an empty handover.
 
 **Known limit:** these checks catch invented values and references. They cannot fully catch a wrong meaning built from correct values, such as "leak fixed" when it was not. State rules, tests and visible sources reduce that risk but do not remove it.
@@ -119,7 +119,7 @@ It helped least with judging its own output. Every automatic check passed on tex
 ## Unfinished work and limits on unseen input
 
 - **Live results are one run per morning.** 29 May gave 18 items and 30 May gave 23. A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. Repeat runs and an unseen log have not been tried on the live model.
-- **Slow first requests.** 29 May took 116 seconds. Cloudflare, in front of the server, gives up at 125 seconds with a `524` that has no request ID. The server keeps working and caches the result, so trying again should succeed.
+- **Slow first requests.** On the live model, one call took 58 seconds for 29 May and 74 for 30 May. A second full call took 29 May to 116 seconds, and Cloudflare gives up at 125 with a `524` that has no request ID. Retrying only the rejected entries should shorten this, but it has not been timed on the live model. A skipped entry still causes a full second call. The server keeps working after a `524` and caches the result, so trying again should succeed.
 - **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
 - **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.
 - **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.

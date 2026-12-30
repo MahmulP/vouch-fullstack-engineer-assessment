@@ -13,7 +13,7 @@ request -> app -> handover -> normalize -> interpret -> verify -> decide -> resp
 |---|---|
 | `src/server.ts` | Starts the app with the real model client |
 | `src/app.ts` | HTTP routes, validation errors, limits |
-| `src/handover.ts` | Runs the pipeline in order, retries once, caches the result |
+| `src/handover.ts` | Runs the pipeline in order, retries rejected entries once, caches the result |
 | `src/llm.ts` | The only file that knows about the model provider |
 | `src/domain/schema.ts` | Request, model output and response shapes |
 | `src/domain/normalize.ts` | Turns events and prose into one list, and drops later entries |
@@ -50,7 +50,7 @@ Each item leads with the next step, then what happened, anything unclear, and it
 
 | State | What the manager sees |
 |---|---|
-| Loading | Which morning is being prepared, and that it can take a minute |
+| Loading | Which morning is being prepared, and that it can take a minute or two |
 | Failed | The reason, the request ID and a **Try again** button. The old handover is removed |
 | Nothing in a section | "Nothing in this section", never "all clear" |
 

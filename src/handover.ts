@@ -61,8 +61,10 @@ async function interpretAndVerify(
   entries: Entry[],
   log: FastifyBaseLogger,
 ): Promise<Verified> {
-  const attempt = async (problems: Verified['problems']) => {
-    const result = verify(await interpret({ morningDate, entries, problems }, log), entries)
+  const attempt = async (asked: Entry[], problems: Verified['problems'], kept: Interpretation) => {
+    const reply = await interpret({ morningDate, entries: asked, problems }, log)
+    const threads = [...kept.threads, ...reply.threads]
+    const result = verify({ threads, notOperational: [...kept.notOperational, ...reply.notOperational] }, entries)
     for (const { ids, reason } of result.problems) {
       // Capitalised words may be guest names, which must stay out of the logs.
       const safeReason = reason.replace(/\p{Lu}\p{Ll}+/gu, '[name]')
@@ -73,10 +75,19 @@ async function interpretAndVerify(
   const logFailure = (error: Error) => {
     log.warn({ stage: 'interpret', event: 'attempt_failed', reason: error.message })
   }
+  const nothing: Interpretation = { threads: [], notOperational: [] }
 
-  const first = await attempt([]).catch(logFailure)
-  if (first && !first.problems.length) return first
-  if (!first) return attempt([])
+  const first = await attempt(entries, [], nothing).catch(logFailure)
+  if (!first) return attempt(entries, [], nothing)
+  if (!first.problems.length) return first
+
+  // Redoing everything is slow, so send only the rejected entries.
+  // A missed entry may belong to any thread, so that needs the full log.
+  const rejected = first.problems.flatMap(({ ids }) => ids)
+  const asked = first.missed.length ? [] : entries.filter(({ id }) => rejected.includes(id))
+  const second = asked.length
+    ? attempt(asked, first.problems, { threads: first.accepted, notOperational: first.leftOut })
+    : attempt(entries, first.problems, nothing)
   // A partly verified first reply is still safe to show if the second attempt fails.
-  return (await attempt(first.problems).catch(logFailure)) ?? first
+  return (await second.catch(logFailure)) ?? first
 }

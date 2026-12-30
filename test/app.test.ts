@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import type { Handover, Interpretation } from '../src/domain/schema.ts'
+import type { Interpret } from '../src/handover.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const { hotel, events } = JSON.parse(read('../data/events.json'))
 const empty = { hotel, events: [], proseText: '', morningDate: '2026-05-30' }
 
-async function post(payload: unknown, interpret = vi.fn<() => Promise<Interpretation>>()) {
+async function post(payload: unknown, interpret = vi.fn<Interpret>()) {
   const app = await buildApp(interpret, false)
   const send = async () => {
     const response = await app.inject({
@@ -45,7 +46,7 @@ describe('requests', () => {
 
   test('reports a failed generation, then recovers on retry', async () => {
     const interpret = vi
-      .fn<() => Promise<Interpretation>>()
+      .fn<Interpret>()
       .mockRejectedValueOnce(new Error('timeout'))
       .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValue({ threads: [], notOperational: [] })
@@ -57,7 +58,7 @@ describe('requests', () => {
 
   test('keeps a partly verified reply when the second attempt fails', async () => {
     const interpret = vi
-      .fn<() => Promise<Interpretation>>()
+      .fn<Interpret>()
       .mockResolvedValueOnce({ threads: [], notOperational: [] })
       .mockRejectedValue(new Error('timeout'))
     const { status, body } = await post({ ...empty, events: [events[0]] }, interpret)
@@ -66,8 +67,32 @@ describe('requests', () => {
     expect(body.warnings).toContainEqual(expect.stringContaining('could not be verified'))
   })
 
+  test('asks again about the rejected entries only, and keeps the rest', async () => {
+    const thread = (id: string, summary: string): Interpretation['threads'][number] => ({
+      entries: [{ id, effect: 'opens' }],
+      summary,
+      action: null,
+      unclear: [],
+      urgentBecause: [],
+    })
+    const [good, bad] = [events[0], events[1]]
+    const interpret = vi
+      .fn<Interpret>()
+      .mockResolvedValueOnce({
+        threads: [thread(good.id, 'Checked in.'), thread(bad.id, 'Stays 4 nights.')],
+        notOperational: [],
+      })
+      .mockResolvedValueOnce({ threads: [thread(bad.id, 'Aircon not cooling.')], notOperational: [] })
+    const { body } = await post({ ...empty, events: [good, bad] }, interpret)
+    expect(interpret.mock.calls.map(([input]) => input.entries.map(({ id }) => id))).toEqual([
+      [good.id, bad.id],
+      [bad.id],
+    ])
+    expect(body.items.map(({ summary }) => summary).sort()).toEqual(['Aircon not cooling.', 'Checked in.'])
+  })
+
   test('asks once more after a bad reply, then shows the original text', async () => {
-    const interpret = vi.fn<() => Promise<Interpretation>>().mockResolvedValue({ threads: [], notOperational: [] })
+    const interpret = vi.fn<Interpret>().mockResolvedValue({ threads: [], notOperational: [] })
     const { body, send } = await post({ ...empty, events: [events[0]] }, interpret)
     expect(interpret).toHaveBeenCalledTimes(2)
     expect(body.items[0]!.summary).toBe(events[0].description)
