@@ -84,7 +84,9 @@ Add these under **Settings > Environments > production > Environment secrets**:
 | `OPENAI_MODEL` | Model name, exactly as the provider writes it |
 | `OPENAI_BASE_URL` | Provider address, usually ending in `/v1`. Leave out for OpenAI |
 
-Then, under **Settings > Secrets and variables > Actions > Variables**, set `DEPLOY_ENABLED` to `true`. Until then the deploy job is skipped. Set `APP_PORT` as well if port 3000 is taken on the server.
+Then, under **Settings > Secrets and variables > Actions > Variables**, set `DEPLOY_ENABLED` to `true`. Until then the deploy job is skipped. Set `PORT` there as well if port 3000 is taken on the server.
+
+Each deployment creates `.env` in `DEPLOY_PATH`, or replaces it, using the names in [.env.example](.env.example). Change values in GitHub, not on the server, or the next deployment will overwrite them. To restart the app by hand, run `docker compose up -d` in that folder.
 
 If the app is behind Nginx or another proxy, raise its read timeout to 300 seconds, because the first handover for a morning can be slow.
 

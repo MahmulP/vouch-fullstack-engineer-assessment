@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Naming bash turns on pipefail, so a failed command inside a pipe stops the job.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -51,7 +56,7 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
       OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
-      APP_PORT: ${{ vars.APP_PORT || '3000' }}
+      PORT: ${{ vars.PORT || '3000' }}
     steps:
       - uses: actions/checkout@v7
       - name: Check that every secret is filled in
@@ -68,14 +73,16 @@ jobs:
           printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n' \
             "$SSH_HOST" "$SSH_PORT" "$SSH_USERNAME" > ~/.ssh/config
           ssh server "mkdir -p '$DEPLOY_PATH' && docker compose version"
-      - name: Send the image and settings
+      - name: Send the image
         run: |
           docker build -t night-shift-handover .
           docker save night-shift-handover | gzip | ssh server 'gunzip | docker load'
           scp compose.yaml "server:$DEPLOY_PATH/compose.yaml"
-          printf "%s='%s'\n" OPENAI_API_KEY "$OPENAI_API_KEY" OPENAI_MODEL "$OPENAI_MODEL" \
-            OPENAI_BASE_URL "$OPENAI_BASE_URL" APP_PORT "$APP_PORT" |
-            ssh server "umask 077 && cat > '$DEPLOY_PATH/.env'"
+      - name: Create or replace .env on the server
+        run: |
+          for name in $(grep -oE '^[A-Z_]+' .env.example); do
+            printf "%s='%s'\n" "$name" "${!name}"
+          done | ssh server "cd '$DEPLOY_PATH' && umask 077 && cat > .env.new && mv .env.new .env"
       - name: Start the new version and wait until it is healthy
         run: |
           ssh server "cd '$DEPLOY_PATH' && docker compose up -d --wait --wait-timeout 60"
