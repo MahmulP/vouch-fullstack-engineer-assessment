@@ -1,0 +1,167 @@
+{
+  "threads": [
+    {
+      "entries": [{"id": "evt_0016", "effect": "opens"}],
+      "summary": "Mei Lin Chua in room 301 felt unwell at 03:05 and asked for medication. She declined an ambulance and said she was okay; no later check is recorded.",
+      "action": "Check on Mei Lin Chua in room 301 and record how she is.",
+      "unclear": ["Her symptoms, and whether she was given or took any medication, are not recorded."],
+      "urgentBecause": ["safety"]
+    },
+    {
+      "entries": [{"id": "prose-12", "effect": "opens"}],
+      "summary": "The safe in room 208 will not open, with the guest's passport and some cash locked inside. Resetting the code did not work, and no outcome is recorded.",
+      "action": "Check whether the room 208 guest is still here and whether the safe was opened; if not, get maintenance or the safe company to open it immediately.",
+      "unclear": [
+        "The guest was due to check out early \"tomorrow\" for a flight, written in the shift ending 2026-05-28 with no time logged, so the departure day is ambiguous.",
+        "It is not recorded whether maintenance or a safe company was contacted."
+      ],
+      "urgentBecause": ["departing_guest", "property"]
+    },
+    {
+      "entries": [{"id": "evt_0017", "effect": "opens"}],
+      "summary": "Daniel Foo in room 220 was leaving at 05:30 and asked for his SGD 100 deposit back and an invoice. The outcome is not recorded.",
+      "action": "Check whether Daniel Foo has left and whether the refund and invoice were handled; if not, verify the deposit, decide on the refund and arrange the invoice.",
+      "unclear": ["The log does not confirm that the SGD 100 deposit was collected, or how it was paid."],
+      "urgentBecause": ["departing_guest", "money"]
+    },
+    {
+      "entries": [
+        {"id": "evt_0003", "effect": "opens"},
+        {"id": "evt_0009", "effect": "updates"}
+      ],
+      "summary": "Passports for rooms 204 (Tan Wei Ming), 207, 210 and 211 still need scanning and submitting to the immigration reporting system. The scanner was offline on both nights, and no submission is recorded since.",
+      "action": "Check whether the scanner is working, then scan and submit the outstanding passports for rooms 204, 207, 210 and 211.",
+      "unclear": [
+        "The submission deadline is not logged, so confirm whether any of these are already late.",
+        "Guest names for rooms 207, 210 and 211 are not recorded, nor whether those guests are still here."
+      ],
+      "urgentBecause": ["legal_deadline"]
+    },
+    {
+      "entries": [
+        {"id": "evt_0010", "effect": "opens"},
+        {"id": "prose-8", "effect": "resolves"},
+        {"id": "evt_0012", "effect": "reopens"}
+      ],
+      "summary": "Lim Boon Heng disputes the 1-night no-show charge applied for room 312. He says he phoned to cancel at 21:00, within the cancellation window, and this could not be verified overnight.",
+      "action": "Check for a record of the 21:00 cancellation call and the booking's cancellation terms, then decide whether the charge should stand or be reversed.",
+      "unclear": [
+        "The day of the claimed 21:00 call and the cancellation window are not recorded.",
+        "The charge had been left for the morning team to decide, but was applied on the following night shift; no morning decision is recorded."
+      ],
+      "urgentBecause": ["money"]
+    },
+    {
+      "entries": [
+        {"id": "evt_0024", "effect": "info"},
+        {"id": "prose-11", "effect": "opens"}
+      ],
+      "summary": "The system shows Daniel Chen in room 205 until Saturday 30 May, but the room was found with the door ajar, the bed not slept in and no luggage. He may have left early without it being recorded.",
+      "action": "Contact Daniel Chen and check room 205 to confirm whether he has left, then correct the room status and review the billing and SGD 100 deposit.",
+      "unclear": ["An early checkout is only suspected; no departure or contact with the guest is recorded."],
+      "urgentBecause": ["money"]
+    },
+    {
+      "entries": [
+        {"id": "evt_0007", "effect": "opens"},
+        {"id": "prose-10", "effect": "updates"}
+      ],
+      "summary": "No SGD 100 deposit is on file for Jaydeep Suthkumar in room 309. His card was declined and he has not settled it as he said he would.",
+      "action": "Ask Jaydeep Suthkumar for the SGD 100 deposit by another card or method.",
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0006", "effect": "opens"}],
+      "summary": "The booking name \"J. Suthar\" for room 309 did not match the passport name \"Jaydeep Suthkumar\". He was let in after a check of his booking email and selfie, but confirmation with the OTA is not recorded.",
+      "action": "Confirm the guest name on the room 309 booking with the OTA.",
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [
+        {"id": "evt_0002", "effect": "opens"},
+        {"id": "prose-6", "effect": "updates"}
+      ],
+      "summary": "Room 112 is out of order because its aircon compressor needs a part that will take a few days. Sarah Wong, moved from 112, is fine in room 115.",
+      "action": "Confirm with maintenance that the part has been ordered and when it is expected, and keep room 112 out of order.",
+      "unclear": ["It is not recorded whether the part has actually been ordered."],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0015", "effect": "opens"}],
+      "summary": "A guest is angry about breakfast, saying someone promised a 6am opening when the kitchen was not open.",
+      "action": "Find out who the guest is and what they were promised, confirm the breakfast opening time with the kitchen, and follow up with the guest.",
+      "unclear": ["The guest, their room and who made the 6am promise are not recorded."],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "prose-9", "effect": "opens"}],
+      "summary": "A guest in an upper floor room reported around 3am that the wifi kept dropping. It was only assumed to have sorted itself out.",
+      "action": "Test the wifi on the upper floors and watch for further complaints.",
+      "unclear": ["The room was not identified, and nobody confirmed the wifi is working."],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "prose-13", "effect": "opens"}],
+      "summary": "The coffee machine in the back is acting up and was left for the day team.",
+      "action": "Check the coffee machine in the back and arrange a repair if needed.",
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [
+        {"id": "evt_0008", "effect": "opens"},
+        {"id": "prose-7", "effect": "updates"},
+        {"id": "evt_0013", "effect": "resolves"}
+      ],
+      "summary": "The 2nd floor corridor leak near room 215 has stopped after building management attended. The area is mopped and dry.",
+      "action": null,
+      "unclear": ["The cause of the leak, and whether a lasting repair was made, are not recorded."],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0001", "effect": "info"}],
+      "summary": "Tan Wei Ming checked in late to room 204 without problems, and a SGD 100 deposit was taken on card.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0004", "effect": "info"}],
+      "summary": "Room 207's noise complaint about room 210 was dealt with. The occupants apologised and the noise stopped.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0005", "effect": "info"}],
+      "summary": "Aisha Rahman in room 118 lost her keycard. It was reissued after an ID check and the old card was deactivated.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "evt_0011", "effect": "info"}],
+      "summary": "A walk-in was turned away because the hotel was full, and a nearby property was recommended.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "prose-4", "effect": "info"}],
+      "summary": "A guest checked in to room 210 around 1am in the shift ending 2026-05-28 without problems, and a deposit was taken.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{"id": "prose-3", "effect": "info"}],
+      "summary": "The system was down for most of the shift ending 2026-05-28, so that shift was written up by hand.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    }
+  ],
+  "notOperational": ["prose-1", "prose-2", "prose-5"]
+}

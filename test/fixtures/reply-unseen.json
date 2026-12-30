@@ -1,0 +1,39 @@
+{
+  "threads": [
+    {
+      "entries": [{ "id": "prose-3", "effect": "opens" }],
+      "summary": "The guest in room 302 reported a gas smell in the room. A window was opened, but the room has not been checked.",
+      "action": "Have room 302 checked for the gas smell immediately and confirm the guest is safe.",
+      "unclear": [
+        "The source of the smell is not known.",
+        "The log does not say when the smell was reported, or whether the guest is still in the room."
+      ],
+      "urgentBecause": ["safety"]
+    },
+    {
+      "entries": [
+        { "id": "a1", "effect": "opens" },
+        { "id": "prose-2", "effect": "resolves" }
+      ],
+      "summary": "Lift 2 is working again after the vendor came at 1am and repaired it.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{ "id": "a2", "effect": "info" }],
+      "summary": "A 5am taxi was booked for Ana Costa in room 410. Whether the guest took it is not recorded.",
+      "action": null,
+      "unclear": ["The log does not say which day the 5am taxi was for, or whether the guest left in it."],
+      "urgentBecause": []
+    },
+    {
+      "entries": [{ "id": "prose-4", "effect": "info" }],
+      "summary": "Room 118 asked for extra towels and they were delivered.",
+      "action": null,
+      "unclear": [],
+      "urgentBecause": []
+    }
+  ],
+  "notOperational": ["prose-1"]
+}
