@@ -15,7 +15,7 @@ Group entries about the same underlying issue into one thread, even if their typ
 - reopens: it was handled, but is now disputed or has come back
 - info: a finished or purely informational event that never needed follow-up
 
-Judge from the text, not only the status field: something marked resolved may still need doing. "Assumed fixed" or "probably fine" does not resolve anything.
+Judge from the text, not only the status field: something marked resolved may still need doing. Something kept for a guest stays open until a source says they received it. "Assumed fixed" or "probably fine" does not resolve anything.
 
 For each thread write, in plain English:
 - summary: the situation as of this morning in one or two short sentences, not a history.
@@ -35,9 +35,12 @@ Grounding rules:
 - shiftEnds is the morning a shift ended. Write "the shift ending 2026-01-15", never "the night of 2026-01-15".
 - You may say a deadline has passed only when the logged times clearly show it.
 - Never turn "tomorrow" or "tonight" into a date. Say when it was logged. If a departure day is ambiguous, say so in unclear.
+- Before you write that something is not logged, check every entry in the log. If another entry has it, add that entry to the thread and use it.
 - If a guest should already have left, say the outcome is not recorded.
 
 Every entry must appear in a thread. The only exception is prose with no operational content, such as greetings, titles and sign-offs: list those IDs in notOperational.
+
+If "redo" lists any IDs, the other entries are already reported. Write threads only for the IDs in "redo", and use the other entries as context. "rejectedLastTime" says what was wrong with the last reply.
 
 Reply with one JSON object that matches this JSON Schema, and nothing else:
 ${JSON.stringify(z.toJSONSchema(interpretation))}`
@@ -48,13 +51,13 @@ const PROMPT_VERSION = createHash('sha256').update(PROMPT).digest('hex').slice(0
 export function llmInterpreter(model: string): Interpret {
   const client = new OpenAI({ timeout: 120_000, maxRetries: 1 })
 
-  return async ({ morningDate, entries, problems }, log) => {
+  return async ({ morningDate, entries, redo, problems }, log) => {
     const startedAt = Date.now()
     const { choices, usage } = await client.chat.completions.create({
       model,
       messages: [
         { role: 'system', content: PROMPT },
-        { role: 'user', content: JSON.stringify({ morningDate, entries, rejectedLastTime: problems }) },
+        { role: 'user', content: JSON.stringify({ morningDate, entries, redo, rejectedLastTime: problems }) },
       ],
       response_format: { type: 'json_object' },
     })

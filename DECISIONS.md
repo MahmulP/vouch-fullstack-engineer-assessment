@@ -2,7 +2,7 @@
 
 **Status:** deployed at https://vouch.mahmulp.dev and run four times with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
-**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:09 (UTC+7), taken from the first and last commits. This is longer than the two hours in the brief. I had connection issues while working, and GitHub Actions never started a job for this repo, so I had to deploy by hand.
+**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:15 (UTC+7), taken from the first and last commits. This is longer than the two hours in the brief. I had connection issues while working, and GitHub Actions never started a job for this repo, so I had to deploy by hand.
 
 ## Choices
 
@@ -121,9 +121,9 @@ It helped least with judging its own output. Every automatic check passed on tex
 ## Unfinished work and limits on unseen input
 
 - **Live results are four runs per morning, and one unseen log run twice.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took 6 seconds.
-- **Priorities can still change between runs.** The first two live runs moved the room 309 deposit and the room 226 damage fee between `act` and `pending`, so the `money` rule was rewritten and an appointment rule added. In the next two runs of each morning, both stayed the same. The room 117 parcel still moved between `pending` and `fyi`, because it is logged as resolved but is still waiting at the desk.
-- **"Not logged" claims are not checked.** One 30 May run said no check-in times were logged for the passport backlog, but room 204's is in the log. The checks catch invented facts, not a wrong claim that something is missing.
-- **Slow first requests.** On the live model, one call took 58 seconds for 29 May and 74 for 30 May. A second full call took 29 May to 116 seconds, and Cloudflare gives up at 125 with a `524` that has no request ID. Now only the rejected entries are sent again, but that retry has not been timed live. Later runs took 56 to 86 seconds, except one for 30 May that failed with a `504` at 121 seconds. The same request worked a few minutes later. A skipped entry still causes a full second call. The server keeps working after a timeout and caches the result, so trying again should succeed.
+- **Priorities can still change between runs.** The first two live runs moved the room 309 deposit and the room 226 damage fee between `act` and `pending`, so the `money` rule was rewritten and an appointment rule added. In the next two runs of each morning, both stayed the same. The room 117 parcel still moved between `pending` and `fyi`, because it is logged as resolved but is still waiting at the desk. The prompt now says something kept for a guest stays open until they receive it. That has not been repeated on the live model yet.
+- **"Not logged" claims are not checked.** One 30 May run said no check-in times were logged for the passport backlog, but room 204's is in the log. That was probably a retry, which sent the model only the rejected entries. A retry now sends the whole log and names the entries to redo, and the prompt says to check every entry first. The code still cannot catch a wrong claim that something is missing.
+- **Slow first requests.** On the live model, a first handover took 56 to 86 seconds, and up to 116 with a full second call. One 30 May request failed with a proxy's `504` at 121 seconds, with no request ID. The app now replies `503` after 100 seconds, with a reason and a request ID, and keeps working. The browser view asks again by itself, up to four times. This was tested with a slow stand-in model, not with the live one. A second call rewrites only the rejected entries, unless an entry was skipped.
 - **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
 - **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.
 - **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.
@@ -146,4 +146,4 @@ It helped least with judging its own output. Every automatic check passed on tex
 
 One digit nearly pushed the live service past its time limit. For room 309, the model wrote a "4" that was not in the two entries it cited. It probably came from "staying 4 nights" in another entry about the same guest, so it may well have been true.
 
-The check was right to reject it, because a manager could not have traced it. But the app redid the whole handover for that one digit, and the request went from 58 to 116 seconds, nine short of Cloudflare's limit. Checking facts strictly also has to be cheap, or it makes the service less reliable. That is why only rejected entries are now sent again.
+The check was right to reject it, because a manager could not have traced it. But the app redid the whole handover for that one digit, and the request went from 58 to 116 seconds, nine short of Cloudflare's limit. Checking facts strictly also has to be cheap, or it makes the service less reliable. That is why a second call now rewrites only the rejected entries.

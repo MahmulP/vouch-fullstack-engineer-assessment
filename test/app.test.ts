@@ -8,8 +8,8 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const { hotel, events } = JSON.parse(read('../data/events.json'))
 const empty = { hotel, events: [], proseText: '', morningDate: '2026-05-30' }
 
-async function post(payload: unknown, interpret = vi.fn<Interpret>()) {
-  const app = await buildApp(interpret, false)
+async function post(payload: unknown, interpret = vi.fn<Interpret>(), replyWithinMs?: number) {
+  const app = await buildApp(interpret, false, replyWithinMs)
   const send = async () => {
     const response = await app.inject({
       method: 'POST',
@@ -17,10 +17,22 @@ async function post(payload: unknown, interpret = vi.fn<Interpret>()) {
       headers: { 'content-type': 'application/json' },
       payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
     })
-    return { status: response.statusCode, body: response.json() as Handover & { error?: string; requestId: string } }
+    return {
+      status: response.statusCode,
+      headers: response.headers,
+      body: response.json() as Handover & { error?: string; requestId: string },
+    }
   }
   return { ...(await send()), send, interpret }
 }
+
+const thread = (id: string, summary: string): Interpretation['threads'][number] => ({
+  entries: [{ id, effect: 'opens' }],
+  summary,
+  action: null,
+  unclear: [],
+  urgentBecause: [],
+})
 
 describe('requests', () => {
   test.each<[string, unknown]>([
@@ -56,6 +68,20 @@ describe('requests', () => {
     expect((await send()).status).toBe(200)
   })
 
+  test('asks the caller to retry when the model is slow, then returns the same run', async () => {
+    let finish = (_reply: Interpretation) => {}
+    const interpret = vi.fn<Interpret>(() => new Promise((resolve) => (finish = resolve)))
+    const { status, headers, body, send } = await post({ ...empty, events: [events[0]] }, interpret, 20)
+    expect(status).toBe(503)
+    expect(headers['retry-after']).toBe('1')
+    expect(body.requestId).toBeTruthy()
+    expect(body).not.toHaveProperty('items')
+
+    finish({ threads: [thread(events[0].id, 'Checked in.')], notOperational: [] })
+    expect((await send()).body.items[0]!.summary).toBe('Checked in.')
+    expect(interpret).toHaveBeenCalledTimes(1)
+  })
+
   test('keeps a partly verified reply when the second attempt fails', async () => {
     const interpret = vi
       .fn<Interpret>()
@@ -67,14 +93,7 @@ describe('requests', () => {
     expect(body.warnings).toContainEqual(expect.stringContaining('could not be verified'))
   })
 
-  test('asks again about the rejected entries only, and keeps the rest', async () => {
-    const thread = (id: string, summary: string): Interpretation['threads'][number] => ({
-      entries: [{ id, effect: 'opens' }],
-      summary,
-      action: null,
-      unclear: [],
-      urgentBecause: [],
-    })
+  test('redoes the rejected entries only, but with the whole log to read', async () => {
     const [good, bad] = [events[0], events[1]]
     const interpret = vi
       .fn<Interpret>()
@@ -82,12 +101,15 @@ describe('requests', () => {
         threads: [thread(good.id, 'Checked in.'), thread(bad.id, 'Stays 4 nights.')],
         notOperational: [],
       })
-      .mockResolvedValueOnce({ threads: [thread(bad.id, 'Aircon not cooling.')], notOperational: [] })
+      .mockResolvedValueOnce({
+        threads: [thread(bad.id, 'Aircon not cooling.'), thread(good.id, 'Reported twice.')],
+        notOperational: [],
+      })
     const { body } = await post({ ...empty, events: [good, bad] }, interpret)
-    expect(interpret.mock.calls.map(([input]) => input.entries.map(({ id }) => id))).toEqual([
-      [good.id, bad.id],
-      [bad.id],
-    ])
+    expect(interpret.mock.calls.map(([input]) => input.redo)).toEqual([[], [bad.id]])
+    for (const [input] of interpret.mock.calls) {
+      expect(input.entries.map(({ id }) => id)).toEqual([good.id, bad.id])
+    }
     expect(body.items.map(({ summary }) => summary).sort()).toEqual(['Aircon not cooling.', 'Checked in.'])
   })
 

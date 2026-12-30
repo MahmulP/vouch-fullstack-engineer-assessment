@@ -4,11 +4,18 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyServerOptions, LogController } from 'fastify'
 import { handoverRequest } from './domain/schema.ts'
-import { createHandover, GenerationError, type Interpret } from './handover.ts'
+import { createHandover, GenerationError, type Interpret, NotReadyError } from './handover.ts'
 
 const root = join(import.meta.dirname, '..')
 
-export async function buildApp(interpret: Interpret, logger: FastifyServerOptions['logger'] = true) {
+// Proxies such as Cloudflare drop a request after about two minutes.
+const REPLY_WITHIN_MS = 100_000
+
+export async function buildApp(
+  interpret: Interpret,
+  logger: FastifyServerOptions['logger'] = true,
+  replyWithinMs = REPLY_WITHIN_MS,
+) {
   const app = Fastify({
     logger,
     logController: new LogController({ requestIdLogLabel: 'requestId' }),
@@ -17,13 +24,16 @@ export async function buildApp(interpret: Interpret, logger: FastifyServerOption
     // Only a proxy on the same machine or network may set the client address.
     trustProxy: ['loopback', 'uniquelocal'],
   })
-  const generate = createHandover(interpret)
+  const generate = createHandover(interpret, replyWithinMs)
 
   await app.register(rateLimit, { global: false })
   await app.register(fastifyStatic, { root: join(root, 'public') })
   await app.register(fastifyStatic, { root: join(root, 'data'), prefix: '/data/', decorateReply: false })
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
+    if (error instanceof NotReadyError) {
+      return reply.code(503).header('retry-after', '1').send({ error: error.message, requestId: request.id })
+    }
     const status = error instanceof GenerationError ? 502 : (error.statusCode ?? 500)
     request.log.error({ stage: 'respond', event: 'request_failed', status, err: error })
     return reply
@@ -50,7 +60,9 @@ export async function buildApp(interpret: Interpret, logger: FastifyServerOption
       })
       return { requestId: request.id, ...handover }
     } catch (error) {
-      log.error({ stage: 'interpret', event: 'generation_failed', reason: String((error as Error).cause ?? error) })
+      if (error instanceof NotReadyError) log.warn({ stage: 'respond', event: 'still_preparing' })
+      else
+        log.error({ stage: 'interpret', event: 'generation_failed', reason: String((error as Error).cause ?? error) })
       throw error
     }
   })

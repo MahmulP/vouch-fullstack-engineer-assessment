@@ -51,8 +51,10 @@ Needs `jq`. Run it from the repo folder. For a local copy, use `http://localhost
 ```bash
 jq -n --slurpfile log data/events.json --rawfile prose data/night-logs.md \
   '{hotel: $log[0].hotel, events: $log[0].events, proseText: $prose, morningDate: "2026-05-30"}' |
-  curl -sS https://vouch.mahmulp.dev/handover -H 'content-type: application/json' -d @-
+  curl -sS --retry 5 https://vouch.mahmulp.dev/handover -H 'content-type: application/json' -d @-
 ```
+
+The first handover for a morning takes about a minute. If it takes over 100 seconds, the app replies `503` and keeps working, and `--retry` asks again.
 
 ## Check it
 
@@ -95,7 +97,7 @@ Then, under **Settings > Secrets and variables > Actions > Variables**, set `DEP
 
 Each deployment creates `.env` in `DEPLOY_PATH`, or replaces it, using the names in [.env.example](.env.example). Change values in GitHub, not on the server, or the next deployment will overwrite them. To restart the app by hand, run `docker compose up -d` in that folder.
 
-If the app is behind Nginx or another proxy, raise its read timeout to 300 seconds, because the first handover for a morning can be slow.
+If the app is behind Nginx or another proxy, set its read timeout to at least 120 seconds. The app always replies within about 100.
 
 ## Trace a bad handover
 

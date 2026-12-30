@@ -17,9 +17,16 @@ function el(tag, className, ...children) {
   return node
 }
 
-async function getOk(url, options) {
+// The server or a proxy gave up waiting, but the handover is still being prepared.
+const NOT_READY = [503, 504, 524]
+
+async function getOk(url, options, retries = 0) {
   const response = await fetch(url, options)
   if (response.ok) return response
+  if (retries && NOT_READY.includes(response.status)) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    return getOk(url, options, retries - 1)
+  }
   const body = await response.json().catch(() => ({}))
   const details = body.details ? ` ${body.details.join('; ')}` : ''
   const requestId = body.requestId ? ` Request ID: ${body.requestId}` : ''
@@ -108,13 +115,14 @@ function render({ morningDate, items, sources, leftOut, warnings }) {
 }
 
 async function load() {
-  const request = {}
+  latestRequest?.abort()
+  const request = new AbortController()
   latestRequest = request
   const morningDate = $('morning').value
   $('error').hidden = true
   $('handover').replaceChildren()
   $('status').textContent = morningDate
-    ? `Preparing the handover for ${morningDate}. This can take a minute or two.`
+    ? `Preparing the handover for ${morningDate}. The first time can take a few minutes.`
     : 'Loading the hotel log.'
 
   try {
@@ -129,11 +137,13 @@ async function load() {
       return load()
     }
     const { hotel, events, proseText } = feed
-    const response = await getOk('/handover', {
+    const options = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ hotel, events, proseText, morningDate }),
-    })
+      signal: request.signal,
+    }
+    const response = await getOk('/handover', options, 4)
     const handover = await response.json()
     if (request === latestRequest) render(handover)
   } catch (error) {

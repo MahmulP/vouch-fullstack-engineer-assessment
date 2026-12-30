@@ -6,6 +6,7 @@ const log = Fastify({ logger: false }).log
 const input = {
   morningDate: '2026-05-30',
   entries: [{ id: 'a', text: 'Tap drips.', shiftEnds: '2026-05-30' }],
+  redo: ['a'],
   problems: [],
 }
 const valid = { threads: [], notOperational: ['a'] }
@@ -35,7 +36,7 @@ test('sends the entries as data to the configured provider', async () => {
   expect(received.model).toBe('some-model')
   expect(received.messages.map(({ role }) => role)).toEqual(['system', 'user'])
   expect(received.messages[0]!.content).not.toContain('Tap drips.')
-  expect(JSON.parse(received.messages[1]!.content).entries).toEqual(input.entries)
+  expect(JSON.parse(received.messages[1]!.content)).toMatchObject({ entries: input.entries, redo: ['a'] })
 })
 
 test.each([

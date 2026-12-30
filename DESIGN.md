@@ -36,6 +36,7 @@ Events and prose paragraphs both become an entry with an `id`, the original `tex
 | Body too large | `413` |
 | Too many requests | `429` |
 | Generation failed | `502` with a `requestId` |
+| Still preparing after 100 seconds | `503` with `Retry-After` and a `requestId`. The same request later returns the finished handover |
 
 ## Frontend
 
@@ -50,7 +51,7 @@ Each item leads with the next step, then what happened, anything unclear, and it
 
 | State | What the manager sees |
 |---|---|
-| Loading | Which morning is being prepared, and that it can take a minute or two |
+| Loading | Which morning is being prepared, and that the first time can take a few minutes. A slow handover is asked for again by itself |
 | Failed | The reason, the request ID and a **Try again** button. The old handover is removed |
 | Nothing in a section | "Nothing in this section", never "all clear" |
 
