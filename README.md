@@ -19,6 +19,13 @@ If you received an invitation, follow any additional instructions in that email.
 
 Design: [DESIGN.md](DESIGN.md). Tradeoffs and limits: [DECISIONS.md](DECISIONS.md). Working rules: [AGENTS.md](AGENTS.md).
 
+## Live
+
+- Browser: https://vouch.mahmulp.dev
+- API: `POST https://vouch.mahmulp.dev/handover`
+
+A morning that has not been requested since the last restart can take about two minutes. Repeats of the same request are instant.
+
 ## Run it
 
 Needs Node.js 24 and a key for any OpenAI-compatible model.
@@ -39,12 +46,12 @@ npm run dev
 
 ## Generate a handover with curl
 
-Needs `jq`. Set `URL` to the deployed address, or leave it out to use localhost.
+Needs `jq`. Run it from the repo folder. For a local copy, use `http://localhost:3000/handover` instead.
 
 ```bash
 jq -n --slurpfile log data/events.json --rawfile prose data/night-logs.md \
   '{hotel: $log[0].hotel, events: $log[0].events, proseText: $prose, morningDate: "2026-05-30"}' |
-  curl -sS "${URL:-http://localhost:3000}/handover" -H 'content-type: application/json' -d @-
+  curl -sS https://vouch.mahmulp.dev/handover -H 'content-type: application/json' -d @-
 ```
 
 ## Check it

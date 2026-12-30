@@ -1,6 +1,6 @@
 # Decisions
 
-**Status:** built and tested locally with saved model replies. Not yet run against a live model, and not yet deployed.
+**Status:** deployed at https://vouch.mahmulp.dev and run once with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
 **Time:** started _to fill_, stopped _to fill_.
 
@@ -118,8 +118,10 @@ It helped least with judging its own output. Every automatic check passed on tex
 
 ## Unfinished work and limits on unseen input
 
-- **Not run against a live model.** The request code is tested against a local fake provider only. Results depend on the model chosen, so run both mornings with it first.
-- **Not deployed.** The deploy job has not run against a real server.
+- **Live results are one run per morning.** 29 May gave 18 items and 30 May gave 23. A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. Repeat runs and an unseen log have not been tried on the live model.
+- **Slow first requests.** 29 May took 116 seconds. Cloudflare, in front of the server, gives up at 125 seconds with a `524` that has no request ID. The server keeps working and caches the result, so trying again should succeed.
+- **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
+- **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.
 - **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.
 - **Night headings** are read as `2026-05-27`, `27 May`, `May 27` or `5月27日`. Other formats, such as `27/05`, are treated as undated and flagged. Undated entries cannot be checked against the cutoff.
 - **Name checks** rely on known guests and capital letters. An invented name in a script without capitals would pass.
