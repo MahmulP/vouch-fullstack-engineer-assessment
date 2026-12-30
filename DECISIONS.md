@@ -1,8 +1,8 @@
 # Decisions
 
-**Status:** deployed at https://vouch.mahmulp.dev and run four times with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
+**Status:** deployed at https://vouch.mahmulp.dev and run six times with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
-**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:15 (UTC+7), taken from the first and last commits. This is longer than the two hours in the brief. I had connection issues while working, and GitHub Actions never started a job for this repo, so I had to deploy by hand.
+**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:27 (UTC+7), taken from the first and last commits. This is longer than the two hours in the brief. I had connection issues while working, and GitHub Actions never started a job for this repo, so I had to deploy by hand.
 
 ## Choices
 
@@ -120,10 +120,10 @@ It helped least with judging its own output. Every automatic check passed on tex
 
 ## Unfinished work and limits on unseen input
 
-- **Live results are four runs per morning, and one unseen log run twice.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took 6 seconds.
-- **Priorities can still change between runs.** The first two live runs moved the room 309 deposit and the room 226 damage fee between `act` and `pending`, so the `money` rule was rewritten and an appointment rule added. In the next two runs of each morning, both stayed the same. The room 117 parcel still moved between `pending` and `fyi`, because it is logged as resolved but is still waiting at the desk. The prompt now says something kept for a guest stays open until they receive it. That has not been repeated on the live model yet.
-- **"Not logged" claims are not checked.** One 30 May run said no check-in times were logged for the passport backlog, but room 204's is in the log. That was probably a retry, which sent the model only the rejected entries. A retry now sends the whole log and names the entries to redo, and the prompt says to check every entry first. The code still cannot catch a wrong claim that something is missing.
-- **Slow first requests.** On the live model, a first handover took 56 to 86 seconds, and up to 116 with a full second call. One 30 May request failed with a proxy's `504` at 121 seconds, with no request ID. The app now replies `503` after 100 seconds, with a reason and a request ID, and keeps working. The browser view asks again by itself, up to four times. This was tested with a slow stand-in model, not with the live one. A second call rewrites only the rejected entries, unless an entry was skipped.
+- **Live results are six runs per morning, and one unseen log run three times.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took between 6 and 67 seconds.
+- **Priorities can still change between runs.** Earlier live runs moved the room 309 deposit, the room 226 damage fee and the room 117 parcel between priorities, so those rules were rewritten. In the last two runs of each morning, every issue kept its priority. Two runs are not proof, and the grouping still varies: a finished check-in may be listed alone or under the passport issue it belongs to.
+- **"Not logged" claims are not checked.** One 30 May run said no check-in times were logged for the passport backlog, but room 204's is in the log. That was probably a retry, which sent the model only the rejected entries. A retry now sends the whole log and names the entries to redo, and the prompt says to check every entry first. In the next two live runs, both used room 204's check-in time correctly. The code still cannot catch a wrong claim that something is missing.
+- **Slow first requests.** On the live model, a first handover took 56 to 86 seconds, and up to 116 with a full second call. One 30 May request failed with a proxy's `504` at 121 seconds, with no request ID. The app now replies `503` after 100 seconds, with a reason and a request ID, and keeps working. The browser view asks again by itself, up to four times. This also happened live: one 30 May request got two `503` replies, then the finished handover after 204 seconds. A second call rewrites only the rejected entries, unless an entry was skipped.
 - **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
 - **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.
 - **No automatic rollback.** If a new version is unhealthy the job fails, and the fix is to re-run the last good deployment.
