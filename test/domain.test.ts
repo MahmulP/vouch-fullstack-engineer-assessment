@@ -135,16 +135,18 @@ describe('decide', () => {
     expect(decide([thread(history)], entries, '2026-05-29')[0]).toMatchObject({ state, priority })
   })
 
-  test('puts safety above money', () => {
+  test('puts safety first, then an appointment, then money', () => {
     const items = decide(
       [
         thread([['mon', 'opens']], { urgentBecause: ['money'] }),
+        thread([['fri', 'opens']], { urgentBecause: ['appointment'] }),
         thread([['tue', 'opens']], { urgentBecause: ['money', 'safety'] }),
       ],
       entries,
       '2026-05-29',
     )
-    expect(items.map((item) => item.refs[0])).toEqual(['tue', 'mon'])
+    expect(items.map((item) => item.refs[0])).toEqual(['tue', 'fri', 'mon'])
+    expect(items.map((item) => item.priority)).toEqual(['act', 'act', 'act'])
   })
 
   test('only open issues can be urgent', () => {

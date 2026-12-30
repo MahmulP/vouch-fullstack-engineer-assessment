@@ -2,7 +2,7 @@
 
 **Status:** deployed at https://vouch.mahmulp.dev and run twice with a live model for each of the two mornings. The first version was deployed by hand, because GitHub Actions had not started any job for this repo.
 
-**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:00 (UTC+7), taken from the first and last commits.
+**Time:** started 30 December 2026 at 23:52 and stopped 31 December 2026 at 02:02 (UTC+7), taken from the first and last commits.
 
 ## Choices
 
@@ -62,11 +62,13 @@ The model only names the reasons an issue is urgent. Code turns those into a pri
 
 | Priority | Rule |
 |---|---|
-| `act` | Open, with at least one urgent reason: safety, a departing guest, a legal deadline, property, or money |
+| `act` | Open, with at least one urgent reason: safety, a departing guest, a legal deadline, property, an appointment this morning, or money |
 | `pending` | Open, with no urgent reason |
 | `fyi` | Resolved, or for awareness only |
 
 Within `act`, items follow that order of reasons, so safety always comes first.
+
+Each reason describes what the log says, not what might happen. `money` means a charge, refund or bill that is disputed, may be wrong, or needs approval. An unpaid deposit alone stays `pending` until the guest is due to leave.
 
 ## Grounding, and incomplete or contradictory input
 
@@ -119,8 +121,7 @@ It helped least with judging its own output. Every automatic check passed on tex
 ## Unfinished work and limits on unseen input
 
 - **Live results are two runs per morning and one unseen log.** A script found every source verbatim, every entry covered and nothing after the cutoff. All items were also read against the logs. The unseen log mixed Indonesian, Vietnamese and English, and took 6 seconds.
-- **Priorities can change between runs.** Every issue kept its state, but two moved between `act` and `pending`: the room 309 deposit on 29 May, and the room 226 damage fee on 30 May. The `money` reason leaves the model too much room to judge.
-- **No urgent reason covers an appointment.** In the unseen log, a guest with a missing wallet asked to see the manager at 8 a.m. It was reported correctly, but as `pending`.
+- **Priorities can change between runs.** In two live runs every issue kept its state, but two moved between `act` and `pending`: the room 309 deposit on 29 May, and the room 226 damage fee on 30 May. The `money` rule was too vague, and nothing covered a guest's 8 a.m. appointment in the unseen log. Both rules were rewritten, but have not been repeated on the live model yet.
 - **Slow first requests.** On the live model, one call took 58 seconds for 29 May and 74 for 30 May. A second full call took 29 May to 116 seconds, and Cloudflare gives up at 125 with a `524` that has no request ID. Now only the rejected entries are sent again. The latest runs took 57 and 77 seconds, but probably needed no retry, so the shorter retry has not been timed live. A skipped entry still causes a full second call. The server keeps working after a `524` and caches the result, so trying again should succeed.
 - **The rate limit may be shared behind Cloudflare.** The app probably counts Cloudflare's address instead of each visitor's. Not tested.
 - **CI and automatic deployment have never run.** Lint, types, tests and the image were checked by hand.

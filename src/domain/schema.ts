@@ -21,7 +21,7 @@ export const handoverRequest = z.object({
   morningDate: z.iso.date(),
 })
 
-export const URGENCY = ['safety', 'departing_guest', 'legal_deadline', 'property', 'money'] as const
+export const URGENCY = ['safety', 'departing_guest', 'legal_deadline', 'property', 'appointment', 'money'] as const
 
 export const interpretation = z.object({
   threads: z.array(
