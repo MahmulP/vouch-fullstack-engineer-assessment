@@ -1,23 +1,25 @@
 # Decisions
 
-**Status:** planning. This describes the intended design. Nothing here has been built or tested yet, and sections marked _to fill_ will be written from what actually happens.
+**Status:** built and tested locally with saved model replies. Not yet run against the live Claude API, and not yet deployed.
 
 **Time:** started _to fill_, stopped _to fill_.
 
-## Open decisions
+## Choices
 
-| # | Question | Recommendation | Alternative | Chosen |
-|---|---|---|---|---|
-| 1 | Which model? | Claude Opus 5.6 | Claude Sonnet 5.6, at half the token price | |
-| 2 | Where do we deploy? | Render, using Docker | Railway or Fly.io, using the same Docker image | |
-| 3 | What does the browser view use? | Plain HTML and JavaScript | React with Vite | |
-| 4 | What counts as `act`? | The draft rules under "Priority" | Stricter or looser rules | |
+| Question | Chosen | Why |
+|---|---|---|
+| Model | Claude Opus 5.6, set by `CLAUDE_MODEL` | Accuracy matters more than cost here. Sonnet 5.6 is half the token price if quality holds |
+| Hosting | Render, from a Dockerfile | A normal long-running server suits a slow model call. The image is not tied to Render |
+| Browser view | Plain HTML and JavaScript | The brief says it is enough, and there is no second build to maintain |
+| Structure | One app, with `domain/` kept free of HTTP and Claude code | The rules can be tested without a network |
 
-## What we are building, and what we are skipping
+Layers and screens are described in [DESIGN.md](DESIGN.md).
 
-**Building:** `POST /handover`, a browser view on the same endpoint, structured logs, focused tests, and a public deployment.
+## What we built, and what we skipped
 
-**Skipping on purpose:**
+**Built:** `POST /handover`, a browser view on the same endpoint, structured logs, focused tests, and a Docker setup for deployment.
+
+**Skipped on purpose:**
 
 - **Database.** Each request carries its full history, so nothing has to be stored.
 - **Login.** Evaluators need to reach it with `curl`. A real deployment with guest data would need authentication.
@@ -51,29 +53,33 @@ The latest shift is treated as everything after 07:00 the previous day, up to an
 
 The logged `status` is evidence, not the final word. A parcel marked `resolved` may still be sitting at the desk.
 
-## Priority _(draft, decision 4)_
+## Priority
 
-| Priority | Draft rule |
+The model only names the reasons an issue is urgent. Code turns those into a priority.
+
+| Priority | Rule |
 |---|---|
-| `act` | Unresolved, and involves safety, a legal deadline, a guest departing today, property at risk, or money about to be wrongly charged or lost |
-| `pending` | Unresolved, but can wait for normal working hours or someone else's reply |
+| `act` | Open, with at least one urgent reason: safety, a departing guest, a legal deadline, property, or money |
+| `pending` | Open, with no urgent reason |
 | `fyi` | Resolved, or for awareness only |
+
+Within `act`, items follow that order of reasons, so safety always comes first.
 
 ## Grounding, and incomplete or contradictory input
 
 1. Code splits the prose and assigns source IDs, so excerpts are verbatim by construction. The model only refers to IDs.
 2. Entries after the cutoff are removed before the model runs, so it cannot leak later facts.
 3. The model must return a fixed schema. It has no tools.
-4. Code rejects unknown refs, and rooms, names, amounts, dates or times that are absent from the cited sources.
-5. Code checks that every entry is covered or named in `warnings`.
-6. An item that fails is retried once, then replaced by its original source text with a flag.
+4. Code rejects unknown refs, and numbers, guest names or capitalised words that are absent from the cited sources.
+5. Code adds back every structured event the model skipped. Prose with nothing to report is listed in `leftOut`, where the manager can read it.
+6. If any check fails, the model is asked once more and told what was wrong. Items that still fail show their original source text with a flag.
 7. If the whole generation fails, the caller gets an error and never an empty handover.
 
 **Known limit:** these checks catch invented values and references. They cannot fully catch a wrong meaning built from correct values, such as "leak fixed" when it was not. State rules, tests and visible sources reduce that risk but do not remove it.
 
-### Expected hard cases in the sample data
+### Hard cases in the sample data
 
-| Case | Expected handling |
+| Case | Handling |
 |---|---|
 | Room 312 no-show charge | Prose says it is settled, but the guest disputes it the next night. Reopened |
 | Room 205 | System says in-house, staff found it empty. Flag the contradiction before more billing |
@@ -86,30 +92,46 @@ The logged `status` is evidence, not the final word. A parcel marked `resolved` 
 
 ## Consistency, cost and privacy
 
-- **Consistency:** the chosen Claude models do not accept a temperature setting. Repeatability comes from code-owned rules, a narrow schema, and an in-memory cache keyed by the input. The cache is lost on restart.
-- **Cost:** the public endpoint spends API credit, so it needs a request size limit and a rate limit. Cost per request: _to fill from measured usage_.
-- **Privacy:** log text, including guest names, is sent to the model provider. Opus 5.6 requires 30-day data retention. Real guest data would need Vouch's agreement first.
+- **Consistency:** the chosen Claude models do not accept a temperature setting. Repeatability comes from code-owned rules, a narrow schema, and an in-memory cache keyed by the input. The cache is lost on restart. In two trial runs of 30 May, every open issue got the same state and priority. After the prompt changed, one item moved from `act` to `pending`: the unconfirmed booking name for room 309.
+- **Cost:** the public endpoint spends API credit, so it accepts at most 30 requests a minute per address and 2 MB per request. Real cost per handover is not measured yet. Token counts are in the logs.
+- **Privacy:** log text, including guest names, is sent to the model provider. Opus 5.6 requires 30-day data retention. Real guest data would need Vouch's agreement first. Our own logs hold source IDs, not names or log text.
 
 ## Where AI helped most
 
-_To fill._
+1. **Reading the data before coding.** AI compared both files and listed the conflicts, such as the charge that was "settled" and then disputed, and a 48-hour deadline that is only mentioned a day later. Those became the acceptance tests.
+2. **Messy and mixed-language text.** One prompt handles the Chinese and English sample, and an unseen Malay log, with no language-specific rules.
+3. **Testing the prompt without an API key.** Claude subagents received only the production prompt and the normalized input. Their replies became the test fixtures.
 
-**One AI claim or code change we verified**
+It helped least with judging its own output. Every automatic check passed on text that would have misled a manager, and only reading it as one showed the problem.
 
-- Claim: _to fill_
-- Checked against: _to fill_
-- Command or test: _to fill_
-- Result: _to fill_
-- Fix commit: _to fill_
+### One AI claim we verified
+
+- **Claim:** the first trial handovers said events happened on "the night of 2026-05-28".
+- **Checked against:** the heading in `data/night-logs.md`, "Night of Wed 27 May → morning Thu 28 May". The date was the morning the shift ended, so a manager would have looked at the wrong night.
+- **Cause:** AI-written code named the field `night` but stored the morning.
+- **Fix:** renamed it to `shiftEnds` and told the model how to write it, in commit `66d59d1`.
+- **Test:** `grep -o "night of 2026" test/fixtures/reply-*.json | wc -l`
+- **Result:** `0`. A saved reply from the old prompt had five.
 
 ## Unfinished work and limits on unseen input
 
-_To fill._
+- **Not run against the live API.** The request code passes type checks, but no real call has been made. Do this first.
+- **Not deployed, and the Docker image has not been built.** A production-only install was started and tested with `curl`.
+- **Night headings** are read as `2026-05-27`, `27 May`, `May 27` or `5月27日`. Other formats, such as `27/05`, are treated as undated and flagged. Undated entries cannot be checked against the cutoff.
+- **Name checks** rely on known guests and capital letters. An invented name in a script without capitals would pass.
+- **Numbers from timestamps** count as evidence, so a wrong small number could pass if it matches part of a logged time.
+- **Wrong meaning built from correct facts** can still pass, as described above.
+- **The browser view** reads the sample files. It has no way to load another hotel yet.
 
 ## Hours 3 to 6
 
-_To fill once we know what was left out._
+1. Run the live API repeatedly on both mornings and measure how often states and priorities change.
+2. Build a larger set of messy logs with known answers, in more languages, and run it on every prompt change.
+3. Add a second model check that asks whether each summary really follows from its sources.
+4. Store each handover with its input, so a bad one can be replayed and the cache survives restarts.
+5. Add sign-in, a hotel picker, and a way for the manager to report a wrong item.
+6. Alert when a hotel's feed is empty or its handover fails.
 
 ## One thing that surprised us
 
-_To fill._
+The `status` field is not reliable enough to decide what is open. A parcel still waiting at the desk is `resolved`, and a room the system calls in-house looks empty. The text had to outrank the field, with one safeguard: an entry logged as unresolved can never be closed by the model alone.
