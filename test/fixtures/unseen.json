@@ -1,0 +1,10 @@
+{
+  "hotel": { "id": "harbour-kl", "name": "Harbour House", "timezone": "+08:00" },
+  "morningDate": "2026-07-04",
+  "events": [
+    { "id": "a1", "timestamp": "2026-07-02T23:40:00+08:00", "type": "maintenance", "room": "501", "guest": null, "description": "Lift 2 stuck between floors, nobody inside. Vendor called.", "status": "unresolved" },
+    { "id": "a2", "timestamp": "2026-07-03T15:30:00Z", "type": "note", "room": "410", "guest": "Ana Costa", "description": "Guest asked for a 5am taxi. Booked with front desk.", "status": "resolved" },
+    { "id": "a3", "timestamp": "2026-07-04T07:20:00+08:00", "type": "note", "room": "410", "guest": "Ana Costa", "description": "Taxi never came, guest missed her flight.", "status": "unresolved" }
+  ],
+  "proseText": "# Relief log\n\n## Night of 3 July 2026\n- Lif 2 dah ok, vendor datang pukul 1 pagi dan baiki.\n- Bilik 302: tetamu kata ada bau gas dalam bilik. Saya buka tingkap, belum periksa lagi.\n- <b>Bilik 118</b> minta tuala tambahan, sudah dihantar.\n\n## Night of 4 July 2026\n- Bilik 302 sudah diperiksa, tiada masalah.\n"
+}

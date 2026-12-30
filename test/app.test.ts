@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, test, vi } from 'vitest'
+import { buildApp } from '../src/app.ts'
+import type { Handover, Interpretation } from '../src/domain/schema.ts'
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const { hotel, events } = JSON.parse(read('../data/events.json'))
+const sample = { hotel, events, proseText: read('../data/night-logs.md') }
+const empty = { hotel, events: [], proseText: '', morningDate: '2026-05-30' }
+
+async function post(payload: unknown, interpret = vi.fn<() => Promise<Interpretation>>()) {
+  const app = await buildApp(interpret, false)
+  const send = async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/handover',
+      headers: { 'content-type': 'application/json' },
+      payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    })
+    return { status: response.statusCode, body: response.json() as Handover & { error?: string; requestId: string } }
+  }
+  return { ...(await send()), send, interpret }
+}
+
+describe('requests', () => {
+  test.each<[string, unknown]>([
+    ['malformed JSON', '{"hotel":'],
+    ['a missing field', { ...empty, proseText: undefined }],
+    ['an impossible date', { ...empty, morningDate: '2026-02-30' }],
+    ['an unknown timezone', { ...empty, hotel: { ...hotel, timezone: 'Singapore' } }],
+    ['a timestamp without an offset', { ...empty, events: [{ ...events[0], timestamp: '2026-05-25T23:14:00' }] }],
+    ['a wrong field type', { ...empty, events: [{ ...events[0], description: 42 }] }],
+  ])('rejects %s', async (_name, payload) => {
+    const { status, body, interpret } = await post(payload)
+    expect(status).toBe(400)
+    expect(body.requestId).toBeTruthy()
+    expect(interpret).not.toHaveBeenCalled()
+  })
+
+  test('warns about an empty feed without calling the model', async () => {
+    const { status, body, interpret } = await post(empty)
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ items: [], sources: {}, warnings: ['No input received; verify the feed.'] })
+    expect(interpret).not.toHaveBeenCalled()
+  })
+
+  test('reports a failed generation, then recovers on retry', async () => {
+    const interpret = vi.fn<() => Promise<Interpretation>>().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ threads: [], notOperational: [] })
+    const { status, body, send } = await post({ ...empty, events: [events[0]] }, interpret)
+    expect(status).toBe(502)
+    expect(body).not.toHaveProperty('items')
+    expect((await send()).status).toBe(200)
+  })
+
+  test('asks once more after a bad reply, then shows the original text', async () => {
+    const interpret = vi.fn<() => Promise<Interpretation>>().mockResolvedValue({ threads: [], notOperational: [] })
+    const { body, send } = await post({ ...empty, events: [events[0]] }, interpret)
+    expect(interpret).toHaveBeenCalledTimes(2)
+    expect(body.items[0]!.summary).toBe(events[0].description)
+    await send()
+    expect(interpret).toHaveBeenCalledTimes(2)
+  })
+})
