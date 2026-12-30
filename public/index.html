@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Night-shift handover</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Night-shift handover</h1>
+      <p id="hotel"></p>
+      <form id="form">
+        <label for="morning">Morning of</label>
+        <input id="morning" type="date" required />
+        <button>Load handover</button>
+      </form>
+    </header>
+    <main>
+      <p id="status" role="status"></p>
+      <div id="error" role="alert" hidden>
+        <p></p>
+        <button type="button">Try again</button>
+      </div>
+      <div id="handover"></div>
+    </main>
+  </body>
+</html>

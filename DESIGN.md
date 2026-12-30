@@ -44,9 +44,9 @@ The reader is a manager at 7am who needs to know what to do first. The page is o
 1. Hotel, date picker and a **Load handover** button
 2. Warnings about the feed
 3. **Act now**, **Pending**, then **For your information**
-4. Closed on earlier nights, and log lines left out. Both are collapsed
+4. Closed on earlier nights, and log lines with nothing to report. Both are collapsed
 
-Each item shows what happened, the next step, anything unclear, and its state. **View source** opens the original text in place.
+Each item leads with the next step, then what happened, anything unclear, and its state. **View source** opens the original text in place.
 
 | State | What the manager sees |
 |---|---|
